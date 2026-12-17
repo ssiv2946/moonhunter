@@ -2254,7 +2254,7 @@ function sheetHTML(S){
     const seg=(act,cur,names)=>`<div class="seg">${names.map((n,i)=>`<button data-a="${act}" data-id="${i}" class="${i===cur?'on':''}">${n}</button>`).join('')}</div>`;
     return `<div class="sh-art ubgp" style="background-image:${UBG.u?'url('+UBG.u+')':'none'}">${UBG.u?'':'<span>기본 배경</span>'}</div>
     <div class="sh-name">배경 화면</div>
-    <p class="sh-d">좋아하는 사진을 배경으로 쓸 수 있어요.<br>이 기기에만 저장됩니다.</p>
+    <p class="sh-d">좋아하는 사진을 배경으로 쓸 수 있어요.<br>클라우드에 로그인하면 서버에도 저장돼요.</p>
     <div class="segl">어둡기</div>${seg('bgdim',UBG.dim,['밝게','약간','보통','어둡게'])}
     <div class="segl">적용</div>${seg('bgtgt',UBG.tgt,['로비+전투','로비만','전투만'])}
     <button class="big" data-a="bgpick">사진 고르기</button>
@@ -2328,9 +2328,9 @@ $('lobby').addEventListener('click',e=>{
   else if(act==='cloud'){SHEET=null;renderSheet();cloudOpen();return}
   else if(act==='mp'){mpOpen();return}
   else if(act==='bgpick'){ubgPick();ch=false}
-  else if(act==='bgclr'){UBG.u='';UBG.img=null;UBG.tile=null;ubgSave();ubgRebuild();toast('기본 배경으로 돌렸어요')}
-  else if(act==='bgdim'){UBG.dim=+id;ubgSave();ubgRebuild()}
-  else if(act==='bgtgt'){UBG.tgt=+id;ubgSave();ubgRebuild()}
+  else if(act==='bgclr'){UBG.u='';UBG.img=null;UBG.tile=null;ubgCommit();ubgRebuild();toast('기본 배경으로 돌렸어요')}
+  else if(act==='bgdim'){UBG.dim=+id;ubgCommit();ubgRebuild()}
+  else if(act==='bgtgt'){UBG.tgt=+id;ubgCommit();ubgRebuild()}
   else if(act==='mute_m')sndToggle('m');
   else if(act==='mute_s')sndToggle('s')
   else if(act==='pick'){SV.char=id;SHEET=null;VIEW='home'}
@@ -2351,7 +2351,7 @@ const LSKY=[['#070b1c','#142046','#34447a'],['#06120f','#10302a','#2f5c4e'],['#0
 const LMOON=['#e9efff','#e6ffe9','#ffd0e8','#f0f6ff','#ffb48a','#d8fff0','#f0d8ff','#fff0c8','#ff8a9a','#d8f4ff','#ffd8b8','#ffe8b0','#fff0a0','#bcd0ff','#a89ad8','#ff5a90'];
 const LB={bg:null,key:'',t:0,stars:[],parts:[],bats:[],batT:2,fog:[]};
 /* ---------- 사용자 배경 이미지 (이 기기에만 저장, 클라우드·멀티와 무관) ---------- */
-const UBG={img:null,tile:null,u:'',dim:2,tgt:0,v:0},UBGDIM=[0,.22,.45,.68];
+const UBG={img:null,tile:null,u:'',dim:2,tgt:0,v:0,t:0},UBGDIM=[0,.22,.45,.68];
 function ubgBuildTile(){
   const im=UBG.img;if(!im){UBG.tile=null;return}
   const S=512,c=Math.min(im.width,im.height),sx=(im.width-c)/2,sy=(im.height-c)/2;
@@ -2361,13 +2361,24 @@ function ubgBuildTile(){
   });
 }
 function ubgRebuild(){UBG.v++;ubgBuildTile();LB.key=''}
-function ubgSave(){try{if(UBG.u)localStorage.setItem('moonhunter_bg',JSON.stringify({u:UBG.u,dim:UBG.dim,tgt:UBG.tgt}));else localStorage.removeItem('moonhunter_bg');return true}catch(e){toast('저장 공간이 부족해요');return false}}
+function ubgSave(){try{if(UBG.u||UBG.t)localStorage.setItem('moonhunter_bg',JSON.stringify({u:UBG.u,dim:UBG.dim,tgt:UBG.tgt,t:UBG.t}));else localStorage.removeItem('moonhunter_bg');return true}catch(e){toast('저장 공간이 부족해요');return false}}
+/* 사용자가 바꿨을 때: 기기에 저장하고, 로그인돼 있으면 서버(클라우드)에도 올림 */
+function ubgCommit(){UBG.t=Date.now();const ok=ubgSave();if(ok&&typeof bgPush==='function')bgPush();return ok}
+/* 서버에서 받은 배경을 적용 */
+function ubgApplyRemote(r){
+  const u=typeof r.u==='string'?r.u:'';
+  if(u&&(u.slice(0,11)!=='data:image/'||u.length>3e6))return;
+  UBG.dim=Math.max(0,Math.min(3,r.dim|0));UBG.tgt=Math.max(0,Math.min(2,r.tgt|0));UBG.t=+r.t||Date.now();UBG.u=u;
+  if(!u){UBG.img=null;ubgSave();ubgRebuild();try{renderLobby()}catch(e){}return}
+  const im=new Image();im.onload=()=>{UBG.img=im;ubgSave();ubgRebuild();try{renderLobby()}catch(e){}};im.src=u;
+}
 function ubgLoad(){
   try{
     const o=JSON.parse(localStorage.getItem('moonhunter_bg')||'null');
     if(o&&typeof o.u==='string'&&o.u.slice(0,11)==='data:image/'){
-      UBG.dim=Math.max(0,Math.min(3,o.dim|0));UBG.tgt=Math.max(0,Math.min(2,o.tgt|0));UBG.u=o.u;
+      UBG.dim=Math.max(0,Math.min(3,o.dim|0));UBG.tgt=Math.max(0,Math.min(2,o.tgt|0));UBG.u=o.u;UBG.t=+o.t||0;if(!UBG.t){UBG.t=Date.now();ubgSave()}
       const im=new Image();im.onload=()=>{UBG.img=im;ubgRebuild()};im.onerror=()=>{UBG.u='';ubgSave()};im.src=o.u;
+    }else if(o&&o.t){UBG.t=+o.t||0;UBG.dim=Math.max(0,Math.min(3,o.dim|0));UBG.tgt=Math.max(0,Math.min(2,o.tgt|0));
     }
   }catch(e){}
 }
@@ -2385,7 +2396,7 @@ function ubgFromFile(f){
       u=c.toDataURL('image/jpeg',.82);if(u.length<2.2e6)break;
     }
     const n=new Image();
-    n.onload=()=>{const old=UBG.u;UBG.u=u;UBG.img=n;if(!ubgSave()){UBG.u=old;return}ubgRebuild();toast('배경을 바꿨어요');renderLobby()};
+    n.onload=()=>{const old=UBG.u;UBG.u=u;UBG.img=n;if(!ubgCommit()){UBG.u=old;return}ubgRebuild();toast('배경을 바꿨어요');renderLobby()};
     n.src=u;
   };
   im.onerror=()=>{URL.revokeObjectURL(url);toast('사진을 열 수 없어요')};
@@ -3219,11 +3230,25 @@ const clFresh=()=>!(SV.runs>0||SV.soul>0||SV.gold>0||Object.keys(SV.tal||{}).len
 async function clPush(){
   if(!CL.k)return false;
   const t=SV.ts||Date.now();
-  try{await fbj('/saves/'+CL.k+'.json','PUT',{d:clEnc(),t});CL.syn=t;clSaveLocal();CL.err='';return true}
+  try{await fbj('/saves/'+CL.k+'.json','PATCH',{d:clEnc(),t});CL.syn=t;clSaveLocal();CL.err='';return true}
   catch(e){CL.err='클라우드에 저장하지 못했어요. 인터넷을 확인해 주세요.';return false}
 }
 let clTimer=0;
 function cloudSched(){if(!CL.k)return;clearTimeout(clTimer);clTimer=setTimeout(()=>{clPush().then(ok=>{if(!ok&&!CL.warned){CL.warned=true;toast('클라우드 저장 실패 · 기기에는 저장됐어요')}else if(ok)CL.warned=false;clRefresh()})},2500)}
+/* 배경 사진: /saves/<키>/bg 에 따로 저장 (기록 저장이 지우지 않도록 PATCH 사용). 더 새로운 쪽이 이김 */
+let bgTimer=0;
+function bgPush(){
+  if(!CL.k)return;clearTimeout(bgTimer);
+  bgTimer=setTimeout(async()=>{try{await fbj('/saves/'+CL.k+'/bg.json','PUT',{u:UBG.u||'',dim:UBG.dim,tgt:UBG.tgt,t:UBG.t})}catch(e){}},1200);
+}
+async function bgSync(){
+  if(!CL.k)return;
+  try{
+    const r=await fbj('/saves/'+CL.k+'/bg.json'),rt=r&&typeof r==='object'?(+r.t||0):0;
+    if(rt>(UBG.t||0))ubgApplyRemote(r);
+    else if((UBG.t||0)>rt)bgPush();
+  }catch(e){}
+}
 function clApply(o,t){
   SV=mergeInto(defSave(),o);SV.ts=t;
   try{localStorage.setItem(SAVEKEY,JSON.stringify(SV))}catch(e){}
@@ -3231,10 +3256,12 @@ function clApply(o,t){
   if(CL.n)SV.nick=cleanNick(CL.n,0);
   try{localStorage.setItem(SAVEKEY,JSON.stringify(SV))}catch(e){}
   try{renderLobby()}catch(e){}
+  bgSync();
 }
 /* 시작할 때: 클라우드가 더 새로우면 가져오고, 이 기기가 더 새로우면 올린다 */
 async function cloudBoot(){
   if(!CL.k)return;
+  bgSync();
   try{
     const r=await fbj('/saves/'+CL.k+'.json');
     if(!r||typeof r.d!=='string')return;
@@ -3285,10 +3312,11 @@ async function clAuth(create){
       if(r){CL.err='이미 같은 닉네임과 비밀번호가 있어요. 다른 비밀번호를 써 주세요.';return}
       CL.k=k;CL.n=nm;SV.nick=cleanNick(nm,0);SV.ts=SV.ts||Date.now();persist(true);
       const ok=await clPush();if(!ok){CL.k='';CL.syn=0;clSaveLocal();return}
+      if(UBG.t)bgPush();
       CL.msg='계정을 만들고 지금 기록을 저장했어요.';
     }else{
       if(!r||typeof r.d!=='string'){CL.err='기록을 찾을 수 없어요. 닉네임과 비밀번호를 다시 확인해 주세요.';return}
-      CL.k=k;CL.n=nm;clSaveLocal();
+      CL.k=k;CL.n=nm;clSaveLocal();bgSync();
       if(clFresh()){clApply(clDec(r.d),+r.t||Date.now());CL.msg='기록을 불러왔어요.'}
       else if(+r.t===SV.ts){CL.syn=SV.ts;clSaveLocal();CL.msg='로그인했어요.'}
       else{CL.pend={r}}
