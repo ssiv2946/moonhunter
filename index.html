@@ -577,12 +577,12 @@ const fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 
 /* ================= 저장 ================= */
 const SAVEKEY='moonhunter_v2';
-function defSave(){const eq={};SLOTS.forEach(s=>eq[s.id]={t:0,l:1,p:0});return{gold:0,soul:0,tal:{},sp:{},eq,chars:{luca:1},char:'luca',nick:'',stage:0,cleared:{},best:{},runs:0,kills:0}}
+function defSave(){const eq={};SLOTS.forEach(s=>eq[s.id]={t:0,l:1,p:0});return{gold:0,soul:0,tal:{},sp:{},eq,chars:{luca:1},char:'luca',nick:'',stage:0,cleared:{},best:{},runs:0,kills:0,ts:0}}
 function mergeInto(d,j){if(!j||typeof j!=='object')return d;for(const k in d){if(!(k in j))continue;if(d[k]&&typeof d[k]==='object'&&!Array.isArray(d[k]))mergeInto(d[k],j[k]);else if(typeof j[k]===typeof d[k])d[k]=j[k]}
   for(const k of['tal','sp','chars','cleared','best'])if(j[k]&&typeof j[k]==='object')Object.assign(d[k],j[k]);return d}
 let SV=defSave();
 try{mergeInto(SV,JSON.parse(localStorage.getItem(SAVEKEY)))}catch(e){}
-function persist(){try{localStorage.setItem(SAVEKEY,JSON.stringify(SV))}catch(e){}}
+function persist(ns){SV.ts=Date.now();try{localStorage.setItem(SAVEKEY,JSON.stringify(SV))}catch(e){}if(!ns&&typeof cloudSched==='function')cloudSched()}
 const eqVal=id=>{const s=SLOTS.find(x=>x.id===id),e=SV.eq[id];return Math.round(s.base[e.t]*.88*(1+.09*(e.l-1))*10)/10};
 const curChar=()=>CHARS.find(c=>c.id===SV.char)||CHARS[0];
 function meta(){
@@ -1304,7 +1304,7 @@ function tabHome(){
   <div class="mid"><div class="nm">STAGE ${si+1} · ${St.n}</div><small>${St.desc}<br>목표 ${fmt(St.dur)} · 보상 ×${St.gm}${b?' · 최단 클리어 '+fmt(b):''}${ok?'':'<br><b style="color:var(--blood)">이전 스테이지를 클리어하면 열립니다</b>'}</small></div>
   <button class="arrow" data-a="stg+" aria-label="다음 스테이지">▶</button></div>
   <div style="text-align:center;margin:14px 0"><button class="btn" data-a="go" ${ok?'':'disabled'}>출정</button></div>
-  <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn sm" data-a="mp">함께하기 (2~4인)</button><button class="btn sm alt" data-a="data">저장 코드</button><button class="btn sm alt" data-a="mute">소리 ${muted?'꺼짐':'켜짐'}</button></div>
+  <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn sm" data-a="mp">함께하기 (2~4인)</button><button class="btn sm alt" data-a="cloud">☁ ${esc(CL.k?CL.n:"계정")}</button><button class="btn sm alt" data-a="data">저장 코드</button><button class="btn sm alt" data-a="mute">소리 ${muted?'꺼짐':'켜짐'}</button></div>
   <p style="text-align:center;color:var(--dim);font-size:13px;margin-top:14px;line-height:1.6">이동: <b>WASD</b> / 방향키, 터치는 화면을 누른 채 끌기. 공격은 자동입니다.<br>전투에서 모은 골드, 영혼석, 장비 조각으로 강해져서 다시 출정하세요.</p>`;
 }
 function tabHunter(){
@@ -1372,6 +1372,7 @@ function openData(){MP.view=false;
 $('modal').addEventListener('click',e=>{
   const a=e.target.closest('[data-a]');if(!a){if(e.target.id==='modal'){$('modal').hidden=true;MP.view=false}return}
   if(a.dataset.a.startsWith('mp')){mpAct(a.dataset.a,a.dataset);return}
+  if(a.dataset.a.startsWith('cl_')){cloudAct(a.dataset.a);return}
   if(a.dataset.a==='mclose')$('modal').hidden=true;
   if(a.dataset.a==='mcopy'){const t=$('code');t.select();try{navigator.clipboard.writeText(t.value).then(()=>toast('복사했습니다'),()=>toast('코드를 길게 눌러 복사하세요'))}catch(_){toast('코드를 길게 눌러 복사하세요')}}
   if(a.dataset.a==='mload'){
@@ -1386,6 +1387,7 @@ $('lobby').addEventListener('click',e=>{
   else if(act==='stg+')SV.stage=Math.min(STAGES.length-1,SV.stage+1);
   else if(act==='go'){startRunUI();return}
   else if(act==='data'){openData();return}
+  else if(act==='cloud'){cloudOpen();return}
   else if(act==='mp'){mpOpen();return}
   else if(act==='mute'){muted=!muted;$('mutebtn').textContent=muted?'×':'♪'}
   else if(act==='pick')SV.char=id;
@@ -1407,7 +1409,7 @@ try{
   if(window.claude&&typeof claude.use==='function')claude.use('room').then(r=>{ROOMNS=r||null;mpRender()},()=>{ROOMNS=null;mpRender()});
   else ROOMNS=null;
 }catch(e){ROOMNS=null}
-const MP={room:null,code:'',role:'',myPeer:'',hostPeer:'',rid:0,err:'',busy:false,view:false,unsubs:[]};
+const MP={pub:true,room:null,code:'',role:'',myPeer:'',hostPeer:'',rid:0,err:'',busy:false,view:false,unsubs:[]};
 const CODECH='abcdefghjkmnpqrstuvwxyz23456789';
 const newCode=()=>{let c='';for(let i=0;i<4;i++)c+=CODECH[Math.floor(Math.random()*CODECH.length)];return c};
 function nick(){if(!SV.nick){SV.nick='사냥꾼'+ri(10,99);persist()}return SV.nick}
@@ -1453,6 +1455,7 @@ function mpPresLobby(){
   mpPres(Object.assign({g:'mh',n:nick(),m:metaSnap(),ph:'lobby',pk:null,x:null,y:null,f:null,mv:null},MP.role==='host'?{h:1,rid:MP.rid,ss:null}:{}));
 }
 function mpLeave(){
+  roomClose();
   const r=MP.room||(MP.hub&&MP.hub.api);MP.room=null;MP.hub=null;MP.direct='';MP.pend=[];MP.joinCode='';MP.role='';MP.hostPeer='';MP.myPeer='';MP.code='';
   for(const u of MP.unsubs){try{u()}catch(e){}}MP.unsubs=[];
   try{if(r){const p=r.leave();if(p&&p.catch)p.catch(()=>{})}}catch(e){}
@@ -1479,6 +1482,7 @@ function mpHostStart(){
   const specs=[{m:metaSnap(),nm:cleanNick(nick(),0),peer:MP.myPeer}];
   cl.forEach((p,i)=>specs.push({m:cleanMeta(p.presence.m),nm:cleanNick(p.presence.n,i+1),peer:p.peer}));
   const si=stageUnlocked(SV.stage)?SV.stage:0;
+  roomClose();
   MP.rid++;mpPres({ph:'play',rid:MP.rid,ss:specs.map(s=>s.peer),si});
   MP.view=false;startRunUI({role:'host',specs,si,mi:0});
 }
@@ -1501,6 +1505,7 @@ function mpQuitRun(){
 function mpReturn(){
   if(!MP.room)return;
   MP.view=true;mpPresLobby();mpRender();
+  if(MP.role==='host'&&MP.pub&&MP.code&&MP.hub&&MP.hub.peer)roomPublish(MP.code);
 }
 
 /* ---------- 방장: 참가자 입력 반영 ---------- */
@@ -1785,7 +1790,7 @@ function mpPeerHost(tries){
   try{peer=new Peer('mhunt-'+code,{debug:0})}catch(e){MP.busy=false;MP.err=mpPeerErr(e);mpRender();return}
   H.peer=peer;
   const to=setTimeout(()=>{if(!MP.room){try{peer.destroy()}catch(e){}MP.busy=false;MP.err=mpPeerErr();mpRender()}},10000);
-  peer.on('open',()=>{clearTimeout(to);MP.hub=H;MP.direct='host';MP.busy=false;mpAttach(H.api,true,code);mpRender()});
+  peer.on('open',()=>{clearTimeout(to);MP.hub=H;MP.direct='host';MP.busy=false;mpAttach(H.api,true,code);roomPublish(code);mpRender()});
   peer.on('error',e=>{
     if(MP.hub===H)return;
     clearTimeout(to);try{peer.destroy()}catch(_){}
@@ -1842,11 +1847,15 @@ function mpRender(){
   if(!MP.view)return;
   const m=$('modal');m.hidden=false;
   const keep={};for(const id of['mpnick','mpcode']){const el=$(id);if(el&&el.value)keep[id]=el.value}
+  const pubEl=$('mppub');if(pubEl)MP.pub=pubEl.checked;
   const close='<button class="btn sm alt" data-a="mpclose">닫기</button>';
   let h;
   if(!MP.room){
     const can=ROOMNS||peerOK();
     const link=can?`<div class="r"><button class="btn sm" data-a="mpnew" ${MP.busy?'disabled':''}>${MP.busy?'연결하는 중…':'방 만들기'}</button></div>
+      <label class="mpl" style="font-size:14px;justify-content:flex-start"><input type="checkbox" id="mppub" ${MP.pub?'checked':''} style="width:auto;flex:none;margin:0"> 열린 방 목록에 공개 (끄면 코드로만 입장)</label>
+      <div style="font:16px var(--display);margin-top:6px">열린 방 <button class="btn sm alt" data-a="mprefresh" style="margin-left:6px">새로고침</button></div>
+      <div id="mprooms">${roomListHTML()}</div>
       <label class="mpl">방 코드 <input id="mpcode" maxlength="4" placeholder="4글자" autocomplete="off" autocapitalize="off"></label>
       <div class="r"><button class="btn sm" data-a="mpjoin" ${MP.busy?'disabled':''}>코드로 참가</button></div>`
       :'<p class="mpp">이 화면에서는 온라인 참가를 쓸 수 없어요.</p>';
@@ -1873,13 +1882,17 @@ function mpRender(){
   }
   m.innerHTML=`<div class="box">${h}</div>`;
   for(const id in keep){const el=$(id);if(el)el.value=keep[id]}
+  if(!MP.room&&$('mprooms'))roomWatch();
 }
 function mpOpen(){MP.view=true;MP.err='';mpRender()}
 function mpAct(act,ds){
   ds=ds||{};
   if(act==='mpclose'){MP.view=false;$('modal').hidden=true;return}
+  if(act==='mprefresh'){roomFetch();return}
+  if(act==='mpjoinroom'){const c=String(ds.code||'').toLowerCase().replace(/[^a-z0-9]/g,'');if(c.length===4&&!MP.busy){const ni=$('mpnick');if(ni&&ni.value.trim()){SV.nick=cleanNick(ni.value,0);persist()}if(ROOMNS===undefined){toast('잠시만요, 연결을 확인하는 중이에요');return}if(ROOMNS)mpEnter(c,false);else mpPeerJoin(c)}return}
   if(act==='mpnew'||act==='mpjoin'){
     const ni=$('mpnick');if(ni){const v=cleanNick(ni.value,0);if(ni.value.trim())SV.nick=v;persist()}
+    {const pe=$('mppub');if(pe)MP.pub=pe.checked}
     if(ROOMNS===undefined){toast('잠시만요, 연결을 확인하는 중이에요');return}
     if(act==='mpnew'){if(ROOMNS)mpEnter(newCode(),true);else mpPeerHost(0)}
     else{const c=String($('mpcode').value||'').trim().toLowerCase().replace(/[^a-z0-9]/g,'');if(c.length<3){MP.err='방 코드를 입력해 주세요.';mpRender();return}if(ROOMNS)mpEnter(c,false);else mpPeerJoin(c)}
@@ -1889,6 +1902,172 @@ function mpAct(act,ds){
     const d=act==='mpst+'?1:-1,n=SV.stage+d;if(n>=0&&n<STAGES.length&&stageUnlocked(n)){SV.stage=n;persist();mpRender()}
   }else if(act==='mpcopy'){try{navigator.clipboard.writeText(MP.code).then(()=>toast('코드를 복사했습니다'),()=>toast('코드를 직접 알려 주세요'))}catch(e){toast('코드를 직접 알려 주세요')}}
 }
+/* ================= 클라우드: 닉네임+비밀번호 저장 / 열린 방 목록 =================
+   서버: Firebase Realtime Database(REST). 비밀번호는 기기에서 PBKDF2로 64자리 키로 바꾸고, 그 키가 저장 위치가 된다.
+   서버에는 비밀번호도 닉네임도 올라가지 않는다. */
+const FBURL='https://moonhunter-95cd0-default-rtdb.asia-southeast1.firebasedatabase.app';
+const CLKEY='moonhunter_cloud';
+const CL={n:'',k:'',syn:0,busy:false,err:'',msg:'',pend:null,mode:'in'};
+try{const o=JSON.parse(localStorage.getItem(CLKEY));if(o&&/^[0-9a-f]{64}$/.test(o.k||'')){CL.n=String(o.n||'').slice(0,8);CL.k=o.k;CL.syn=+o.syn||0}}catch(e){}
+function clSaveLocal(){try{if(CL.k)localStorage.setItem(CLKEY,JSON.stringify({n:CL.n,k:CL.k,syn:CL.syn}));else localStorage.removeItem(CLKEY)}catch(e){}}
+async function fbj(path,method,body){
+  const r=await fetch(FBURL+path,{method:method||'GET',body:body==null?undefined:JSON.stringify(body),keepalive:method==='DELETE'});
+  if(!r.ok)throw new Error('http '+r.status);
+  return r.json();
+}
+async function clKey(nm,pw){
+  if(!(window.crypto&&crypto.subtle))throw new Error('nocrypto');
+  const enc=new TextEncoder();
+  const km=await crypto.subtle.importKey('raw',enc.encode(pw.normalize('NFC')),'PBKDF2',false,['deriveBits']);
+  const bits=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:enc.encode('moonhunter:'+nm.normalize('NFC').toLowerCase()),iterations:150000},km,256);
+  return[...new Uint8Array(bits)].map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+const clEnc=()=>btoa(encodeURIComponent(JSON.stringify(SV)));
+const clDec=s=>JSON.parse(decodeURIComponent(atob(s)));
+function clSum(o){o=o||{};return `출정 ${o.runs|0}회 · 영혼석 ${o.soul|0} · 골드 ${o.gold|0}`}
+const clFresh=()=>!(SV.runs>0||SV.soul>0||SV.gold>0||Object.keys(SV.tal||{}).length);
+async function clPush(){
+  if(!CL.k)return false;
+  const t=SV.ts||Date.now();
+  try{await fbj('/saves/'+CL.k+'.json','PUT',{d:clEnc(),t});CL.syn=t;clSaveLocal();CL.err='';return true}
+  catch(e){CL.err='클라우드에 저장하지 못했어요. 인터넷을 확인해 주세요.';return false}
+}
+let clTimer=0;
+function cloudSched(){if(!CL.k)return;clearTimeout(clTimer);clTimer=setTimeout(()=>{clPush().then(ok=>{if(!ok&&!CL.warned){CL.warned=true;toast('클라우드 저장 실패 · 기기에는 저장됐어요')}else if(ok)CL.warned=false;clRefresh()})},2500)}
+function clApply(o,t){
+  SV=mergeInto(defSave(),o);SV.ts=t;
+  try{localStorage.setItem(SAVEKEY,JSON.stringify(SV))}catch(e){}
+  CL.syn=t;clSaveLocal();
+  if(CL.n)SV.nick=cleanNick(CL.n,0);
+  try{localStorage.setItem(SAVEKEY,JSON.stringify(SV))}catch(e){}
+  try{renderLobby()}catch(e){}
+}
+/* 시작할 때: 클라우드가 더 새로우면 가져오고, 이 기기가 더 새로우면 올린다 */
+async function cloudBoot(){
+  if(!CL.k)return;
+  try{
+    const r=await fbj('/saves/'+CL.k+'.json');
+    if(!r||typeof r.d!=='string')return;
+    const localNew=(SV.ts||0)>CL.syn,remoteNew=(+r.t||0)>CL.syn;
+    if(remoteNew&&!localNew){clApply(clDec(r.d),+r.t);toast('클라우드 기록을 불러왔어요')}
+    else if(remoteNew&&localNew&&(+r.t!==SV.ts)){CL.pend={r,boot:true};cloudOpen()}
+    else if(localNew)cloudSched();
+  }catch(e){}
+}
+function clRefresh(){const m=$('modal');if(!m.hidden&&m.querySelector('[data-a^="cl_"]'))cloudOpen()}
+function cloudOpen(){
+  MP.view=false;
+  const m=$('modal');m.hidden=false;
+  const close='<button class="btn sm alt" data-a="cl_close">닫기</button>';
+  let h;
+  if(CL.pend){
+    const p=CL.pend;
+    h=`<div style="font:20px var(--display)">기록이 서로 달라요</div>
+    <p class="mpp">클라우드: <b>${esc(clSum(clSafe(p.r)))}</b><br>이 기기: <b>${esc(clSum(SV))}</b></p>
+    <p class="mpp">어느 기록을 쓸까요? 선택하지 않은 쪽은 덮어써져요.</p>
+    <div class="r"><button class="btn sm" data-a="cl_usecloud">클라우드 기록 쓰기</button><button class="btn sm alt" data-a="cl_uselocal">이 기기 기록 쓰기</button></div>`;
+  }else if(CL.k){
+    h=`<div style="font:20px var(--display)">☁ ${esc(CL.n)}</div>
+    <p class="mpp">진행 기록이 이 계정에 자동으로 저장돼요. 같은 닉네임과 비밀번호로 로그인하면 다른 기기에서도 이어서 할 수 있어요.</p>
+    <p class="mpp">${CL.syn?'마지막 저장: '+esc(new Date(CL.syn).toLocaleString('ko-KR')):'아직 저장 전'}${CL.err?`<br><span style="color:var(--blood)">${esc(CL.err)}</span>`:''}${CL.msg?`<br>${esc(CL.msg)}`:''}</p>
+    <div class="r"><button class="btn sm" data-a="cl_push" ${CL.busy?'disabled':''}>지금 저장</button><button class="btn sm alt" data-a="cl_pull" ${CL.busy?'disabled':''}>클라우드에서 불러오기</button></div>
+    <div class="r"><button class="btn sm alt" data-a="cl_out">로그아웃</button>${close}</div>`;
+  }else{
+    h=`<div style="font:20px var(--display)">☁ 클라우드 저장</div>
+    <p class="mpp">닉네임과 비밀번호만으로 기록을 서버에 저장해요. 이메일은 필요 없어요. <b>비밀번호를 잊으면 복구할 수 없고</b>, 다른 사이트에서 쓰는 비밀번호는 피해 주세요.</p>
+    <label class="mpl">닉네임 <input id="clnick" maxlength="8" placeholder="2~8글자" autocomplete="off" value="${esc(CL.nin||'')}"></label>
+    <label class="mpl">비밀번호 <input id="clpw" type="password" maxlength="40" placeholder="6글자 이상" autocomplete="off"></label>
+    ${CL.err?`<p class="mpp" style="color:var(--blood)">${esc(CL.err)}</p>`:''}
+    <div class="r"><button class="btn sm" data-a="cl_login" ${CL.busy?'disabled':''}>${CL.busy?'확인하는 중…':'로그인'}</button><button class="btn sm alt" data-a="cl_new" ${CL.busy?'disabled':''}>새로 만들기</button></div>
+    <div class="r">${close}</div>`;
+  }
+  m.innerHTML=`<div class="box">${h}</div>`;
+}
+function clSafe(r){try{return clDec(r.d)}catch(e){return{}}}
+async function clAuth(create){
+  const nm=($('clnick').value||'').trim(),pw=$('clpw').value||'';CL.nin=nm;
+  if(nm.length<2||nm.length>8){CL.err='닉네임은 2~8글자로 해 주세요.';cloudOpen();return}
+  if(pw.length<6){CL.err='비밀번호는 6글자 이상으로 해 주세요.';cloudOpen();return}
+  CL.busy=true;CL.err='';cloudOpen();
+  try{
+    const k=await clKey(nm,pw),r=await fbj('/saves/'+k+'.json');
+    if(create){
+      if(r){CL.err='이미 같은 닉네임과 비밀번호가 있어요. 다른 비밀번호를 써 주세요.';return}
+      CL.k=k;CL.n=nm;SV.nick=cleanNick(nm,0);SV.ts=SV.ts||Date.now();persist(true);
+      const ok=await clPush();if(!ok){CL.k='';CL.syn=0;clSaveLocal();return}
+      CL.msg='계정을 만들고 지금 기록을 저장했어요.';
+    }else{
+      if(!r||typeof r.d!=='string'){CL.err='기록을 찾을 수 없어요. 닉네임과 비밀번호를 다시 확인해 주세요.';return}
+      CL.k=k;CL.n=nm;clSaveLocal();
+      if(clFresh()){clApply(clDec(r.d),+r.t||Date.now());CL.msg='기록을 불러왔어요.'}
+      else if(+r.t===SV.ts){CL.syn=SV.ts;clSaveLocal();CL.msg='로그인했어요.'}
+      else{CL.pend={r}}
+    }
+  }catch(e){CL.err=e&&e.message==='nocrypto'?'이 환경에서는 클라우드 저장을 쓸 수 없어요.':'서버에 연결할 수 없어요. 인터넷을 확인해 주세요. (claude.ai 링크 화면에서는 막혀 있어요. 깃헙 링크나 내려받은 HTML로 열어 주세요.)'}
+  finally{CL.busy=false;cloudOpen();try{renderLobby()}catch(e){}}
+}
+async function cloudAct(act){
+  if(act==='cl_close'){$('modal').hidden=true;CL.err='';CL.msg='';return}
+  if(act==='cl_login')return clAuth(false);
+  if(act==='cl_new')return clAuth(true);
+  if(act==='cl_out'){CL.k='';CL.n='';CL.syn=0;CL.msg='';clSaveLocal();cloudOpen();try{renderLobby()}catch(e){}return}
+  if(act==='cl_usecloud'&&CL.pend){const p=CL.pend;CL.pend=null;try{clApply(clDec(p.r.d),+p.r.t||Date.now());CL.msg='클라우드 기록을 불러왔어요.'}catch(e){CL.err='기록을 읽을 수 없어요.'}cloudOpen();return}
+  if(act==='cl_uselocal'&&CL.pend){CL.pend=null;SV.ts=Date.now();persist(true);CL.busy=true;cloudOpen();const ok=await clPush();CL.busy=false;CL.msg=ok?'이 기기 기록을 저장했어요.':'';cloudOpen();return}
+  if(act==='cl_push'){CL.busy=true;CL.msg='';cloudOpen();SV.ts=Date.now();persist(true);const ok=await clPush();CL.busy=false;CL.msg=ok?'저장했어요.':'';cloudOpen();return}
+  if(act==='cl_pull'){
+    CL.busy=true;CL.msg='';CL.err='';cloudOpen();
+    try{const r=await fbj('/saves/'+CL.k+'.json');if(!r||typeof r.d!=='string')CL.err='클라우드에 기록이 없어요.';else{clApply(clDec(r.d),+r.t||Date.now());CL.msg='불러왔어요.'}}
+    catch(e){CL.err='서버에 연결할 수 없어요.'}
+    CL.busy=false;cloudOpen();return;
+  }
+}
+
+/* ================= 열린 방 목록 ================= */
+const RM={code:'',timer:0,list:null,err:'',poll:0,loading:false};
+const RMFRESH=40000;
+function roomBody(){const rows=(typeof mpRows==='function'&&MP.room)?mpRows().length:1;return{h:cleanNick(nick(),0),n:Math.max(1,Math.min(4,rows)),t:Date.now(),s:SV.stage|0}}
+function roomPublish(code){
+  roomClose();
+  if(!MP.pub||!code)return;
+  RM.code=code;
+  const beat=()=>{if(RM.code!==code)return;fbj('/rooms/'+code+'.json','PUT',roomBody()).catch(()=>{})};
+  beat();RM.timer=setInterval(beat,10000);
+}
+function roomClose(){
+  clearInterval(RM.timer);RM.timer=0;
+  if(RM.code){const c=RM.code;RM.code='';fbj('/rooms/'+c+'.json','DELETE').catch(()=>{})}
+}
+window.addEventListener('pagehide',()=>{if(RM.code){try{fetch(FBURL+'/rooms/'+RM.code+'.json',{method:'DELETE',keepalive:true})}catch(e){}}});
+function roomListHTML(){
+  if(RM.err)return `<p class="mpp" style="color:var(--blood)">${esc(RM.err)}</p>`;
+  if(!RM.list)return '<p class="mpp">방 목록을 불러오는 중…</p>';
+  if(!RM.list.length)return '<p class="mpp">지금 열려 있는 방이 없어요. 방을 만들어 보세요!</p>';
+  return '<div class="list">'+RM.list.map(r=>{
+    const full=r.n>=4,st=STAGES[clampStage(r.s)];
+    return `<div class="it"><div class="info"><div class="n">${esc(r.h)}의 방 <small style="color:var(--dim)">${esc(r.c.toUpperCase())}</small></div><div class="d">${r.n}/4명${st?' · STAGE '+(clampStage(r.s)+1)+' '+esc(st.n):''}</div></div><button class="btn sm" data-a="mpjoinroom" data-code="${esc(r.c)}" ${full||MP.busy?'disabled':''}>${full?'가득 참':'참가'}</button></div>`;
+  }).join('')+'</div>';
+}
+function roomPaint(){const el=$('mprooms');if(el)el.innerHTML=roomListHTML()}
+async function roomFetch(){
+  if(RM.loading)return;RM.loading=true;
+  try{
+    const o=await fbj('/rooms.json')||{},now=Date.now(),a=[];
+    for(const c in o){const r=o[c];if(!r||typeof r!=='object'||!/^[a-z0-9]{4}$/.test(c))continue;if(now-(+r.t||0)>RMFRESH||(+r.t||0)-now>RMFRESH)continue;
+      a.push({c,h:cleanNick(r.h,0),n:Math.max(1,Math.min(4,+r.n||1)),s:r.s|0,t:+r.t})}
+    a.sort((x,y)=>y.t-x.t);RM.list=a.slice(0,12);RM.err='';
+  }catch(e){RM.err='방 목록을 불러올 수 없어요. 코드로 참가는 계속 쓸 수 있어요.'}
+  RM.loading=false;roomPaint();
+}
+function roomWatch(){
+  if(RM.poll)return;
+  roomFetch();
+  RM.poll=setInterval(()=>{
+    if(!MP.view||MP.room||$('modal').hidden){clearInterval(RM.poll);RM.poll=0;return}
+    roomFetch();
+  },4000);
+}
+/* 클라우드 계정이 있으면 시작할 때 동기화 */
+setTimeout(cloudBoot,600);
 
 /* ================= 그리기 ================= */
 function mkVig(){VIG=mk(Math.max(1,W),Math.max(1,H),(g,w,h)=>{const r=g.createRadialGradient(w/2,h/2,Math.min(w,h)*.25,w/2,h/2,Math.hypot(w,h)*.55);r.addColorStop(0,'rgba(5,3,12,0)');r.addColorStop(1,'rgba(5,3,12,.82)');g.fillStyle=r;g.fillRect(0,0,w,h)})}
