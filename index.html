@@ -74,6 +74,11 @@ img{-webkit-user-drag:none}
 #loot{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;font:16px var(--display)}
 #loot span{display:flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid var(--line)}
 #loot img{width:22px;height:22px}
+.seg{display:flex;gap:6px;width:100%}
+.seg button{flex:1;padding:8px 4px;border-radius:12px;border:2px solid #4a3a70;background:#1c1432;color:#cfc6ea;font:14px var(--display)}
+.seg button.on{border-color:var(--gold);background:#3a2c62;color:#fff}
+.segl{align-self:flex-start;font:13px var(--display);color:var(--dim);margin-top:4px}
+.ubgp{display:flex;align-items:center;justify-content:center;color:var(--dim);font:14px var(--display);background-color:#140e26}
 #ctb{width:min(92vw,460px);display:flex;flex-direction:column;gap:7px;padding:10px 12px;border-radius:16px;background:rgba(18,12,32,.82);border:2px solid #4a3a70;font:14px var(--body)}
 #ctb h3{margin:0;font:16px var(--display);color:var(--gold);text-align:center}
 #ctb[hidden]{display:none}
@@ -2140,6 +2145,7 @@ const cur=(ic,n)=>`<span class="cost"><img src="${ICON[ic]}" alt="">${n}</span>`
 function toast(s){const t=document.createElement('div');t.id='toast';t.textContent=s;document.body.appendChild(t);setTimeout(()=>t.remove(),1500)}
 function stageUnlocked(i){return i===0||!!SV.cleared[i-1]}
 const SVGI={
+  img:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M3.5 17l5-5 4 4 3-3 5 5"/></svg>',
   cog:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg>',
   lock:'<svg viewBox="0 0 24 24" fill="#fff"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 018 0v3" fill="none" stroke="#fff" stroke-width="2.4"/></svg>',
   check:'<svg viewBox="0 0 24 24" fill="none" stroke="#3a2204" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l5 5L19 7"/></svg>',
@@ -2244,8 +2250,18 @@ function sheetHTML(S){
     <div class="sh-bos">${bl.mini.map(k=>'<img src="'+spriteURL(k)+'" alt="">').join('')}<span style="align-self:center;color:var(--dim);font:20px var(--display)">›</span>${bl.fin.map(k=>'<img class="fin" src="'+spriteURL(k)+'" alt="">').join('')}</div>
     ${ok?`<button class="big" data-a="stgpick" data-id="${i}">선택</button>`:'<div class="chip"><img src="'+ICON.lock+'" alt="">이전 스테이지 클리어</div>'}`;
   }
+  if(S.k==='bg'){
+    const seg=(act,cur,names)=>`<div class="seg">${names.map((n,i)=>`<button data-a="${act}" data-id="${i}" class="${i===cur?'on':''}">${n}</button>`).join('')}</div>`;
+    return `<div class="sh-art ubgp" style="background-image:${UBG.u?'url('+UBG.u+')':'none'}">${UBG.u?'':'<span>기본 배경</span>'}</div>
+    <div class="sh-name">배경 화면</div>
+    <p class="sh-d">좋아하는 사진을 배경으로 쓸 수 있어요.<br>이 기기에만 저장됩니다.</p>
+    <div class="segl">어둡기</div>${seg('bgdim',UBG.dim,['밝게','약간','보통','어둡게'])}
+    <div class="segl">적용</div>${seg('bgtgt',UBG.tgt,['로비+전투','로비만','전투만'])}
+    <button class="big" data-a="bgpick">사진 고르기</button>
+    ${UBG.u?'<button class="big alt" data-a="bgclr">기본으로</button>':''}`;
+  }
   if(S.k==='set'){
-    return `<div class="setg"><button data-a="mute_m" class="${muteM?'off':''}">${muteM?SVGI.noteoff:SVGI.note}<span>음악 ${muteM?'꺼짐':'켜짐'}</span></button><button data-a="mute_s" class="${muteS?'off':''}">${muteS?SVGI.mut:SVGI.snd}<span>효과음 ${muteS?'꺼짐':'켜짐'}</span></button><button data-a="cloud">${SVGI.cloud}<span>${esc(CL.k?CL.n:'계정')}</span></button><button data-a="data">${SVGI.code}<span>저장 코드</span></button></div>
+    return `<div class="setg"><button data-a="mute_m" class="${muteM?'off':''}">${muteM?SVGI.noteoff:SVGI.note}<span>음악 ${muteM?'꺼짐':'켜짐'}</span></button><button data-a="mute_s" class="${muteS?'off':''}">${muteS?SVGI.mut:SVGI.snd}<span>효과음 ${muteS?'꺼짐':'켜짐'}</span></button><button data-a="cloud">${SVGI.cloud}<span>${esc(CL.k?CL.n:'계정')}</span></button><button data-a="data">${SVGI.code}<span>저장 코드</span></button><button data-a="open" data-k="bg">${SVGI.img}<span>배경 화면</span></button></div>
     <p class="sh-d">이동 WASD · 방향키 · 터치는 끌기<br>공격은 자동입니다</p>`;
   }
   return'';
@@ -2311,6 +2327,10 @@ $('lobby').addEventListener('click',e=>{
   else if(act==='data'){SHEET=null;renderSheet();openData();return}
   else if(act==='cloud'){SHEET=null;renderSheet();cloudOpen();return}
   else if(act==='mp'){mpOpen();return}
+  else if(act==='bgpick'){ubgPick();ch=false}
+  else if(act==='bgclr'){UBG.u='';UBG.img=null;UBG.tile=null;ubgSave();ubgRebuild();toast('기본 배경으로 돌렸어요')}
+  else if(act==='bgdim'){UBG.dim=+id;ubgSave();ubgRebuild()}
+  else if(act==='bgtgt'){UBG.tgt=+id;ubgSave();ubgRebuild()}
   else if(act==='mute_m')sndToggle('m');
   else if(act==='mute_s')sndToggle('s')
   else if(act==='pick'){SV.char=id;SHEET=null;VIEW='home'}
@@ -2330,6 +2350,54 @@ const LSKY=[['#070b1c','#142046','#34447a'],['#06120f','#10302a','#2f5c4e'],['#0
   ['#180509','#4a1020','#a02a44'],['#07141c','#14405a','#5ab0d0'],['#100c0c','#2e2422','#7a5a48'],['#120c06','#3a2610','#8a6030'],['#1c1006','#5a3412','#d49a50'],['#060a1a','#142a6a','#4a7ae0'],['#020206','#0c0a1c','#2a2050'],['#10020a','#3a0820','#c01858']];
 const LMOON=['#e9efff','#e6ffe9','#ffd0e8','#f0f6ff','#ffb48a','#d8fff0','#f0d8ff','#fff0c8','#ff8a9a','#d8f4ff','#ffd8b8','#ffe8b0','#fff0a0','#bcd0ff','#a89ad8','#ff5a90'];
 const LB={bg:null,key:'',t:0,stars:[],parts:[],bats:[],batT:2,fog:[]};
+/* ---------- 사용자 배경 이미지 (이 기기에만 저장, 클라우드·멀티와 무관) ---------- */
+const UBG={img:null,tile:null,u:'',dim:2,tgt:0,v:0},UBGDIM=[0,.22,.45,.68];
+function ubgBuildTile(){
+  const im=UBG.img;if(!im){UBG.tile=null;return}
+  const S=512,c=Math.min(im.width,im.height),sx=(im.width-c)/2,sy=(im.height-c)/2;
+  UBG.tile=mk(1024,1024,g=>{
+    for(let i=0;i<2;i++)for(let j=0;j<2;j++){g.save();g.translate(i?2*S:0,j?2*S:0);g.scale(i?-1:1,j?-1:1);g.drawImage(im,sx,sy,c,c,0,0,S,S);g.restore()}
+    g.fillStyle=`rgba(5,3,12,${UBGDIM[UBG.dim]})`;g.fillRect(0,0,1024,1024);
+  });
+}
+function ubgRebuild(){UBG.v++;ubgBuildTile();LB.key=''}
+function ubgSave(){try{if(UBG.u)localStorage.setItem('moonhunter_bg',JSON.stringify({u:UBG.u,dim:UBG.dim,tgt:UBG.tgt}));else localStorage.removeItem('moonhunter_bg');return true}catch(e){toast('저장 공간이 부족해요');return false}}
+function ubgLoad(){
+  try{
+    const o=JSON.parse(localStorage.getItem('moonhunter_bg')||'null');
+    if(o&&typeof o.u==='string'&&o.u.slice(0,11)==='data:image/'){
+      UBG.dim=Math.max(0,Math.min(3,o.dim|0));UBG.tgt=Math.max(0,Math.min(2,o.tgt|0));UBG.u=o.u;
+      const im=new Image();im.onload=()=>{UBG.img=im;ubgRebuild()};im.onerror=()=>{UBG.u='';ubgSave()};im.src=o.u;
+    }
+  }catch(e){}
+}
+function ubgFromFile(f){
+  if(!f)return;
+  if(!/^image\//.test(f.type)){toast('이미지 파일을 골라 주세요');return}
+  if(f.size>25e6){toast('사진이 너무 커요 (25MB 이하)');return}
+  const url=URL.createObjectURL(f),im=new Image();
+  im.onload=()=>{
+    URL.revokeObjectURL(url);
+    let u='';
+    for(const L of [1280,960,720]){
+      const k=Math.min(1,L/Math.max(im.width,im.height)),w=Math.max(1,Math.round(im.width*k)),h=Math.max(1,Math.round(im.height*k));
+      const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);
+      u=c.toDataURL('image/jpeg',.82);if(u.length<2.2e6)break;
+    }
+    const n=new Image();
+    n.onload=()=>{const old=UBG.u;UBG.u=u;UBG.img=n;if(!ubgSave()){UBG.u=old;return}ubgRebuild();toast('배경을 바꿨어요');renderLobby()};
+    n.src=u;
+  };
+  im.onerror=()=>{URL.revokeObjectURL(url);toast('사진을 열 수 없어요')};
+  im.src=url;
+}
+let ubgInp=null;
+function ubgPick(){
+  if(!ubgInp){ubgInp=document.createElement('input');ubgInp.type='file';ubgInp.accept='image/*';ubgInp.id='bgfile';ubgInp.style.cssText='position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0';
+    ubgInp.addEventListener('change',()=>{const f=ubgInp.files&&ubgInp.files[0];ubgInp.value='';ubgFromFile(f)});document.body.appendChild(ubgInp)}
+  ubgInp.click();
+}
+ubgLoad();
 function lobbyBuild(){
   const si=SV.stage,sky=LSKY[si%16],w=W,h=H,hz=h*.56,d=dpr;
   const r0=(s=>()=>(s=(s*16807)%2147483647)/2147483647)(1000+si*77),r=r0;
@@ -2360,7 +2428,15 @@ function lobbyBuild(){
     const gg=g.createLinearGradient(0,hz-6,0,h);gg.addColorStop(0,'rgba(0,0,0,.2)');gg.addColorStop(.5,'rgba(0,0,0,.45)');gg.addColorStop(1,'rgba(0,0,0,.8)');g.fillStyle=gg;g.fillRect(0,hz-6,w,h-hz+6);
     const hg=g.createLinearGradient(0,hz-40,0,hz+30);hg.addColorStop(0,'rgba(255,255,255,0)');hg.addColorStop(.5,sky[2]+'66');hg.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=hg;g.fillRect(0,hz-40,w,70);
   });
-  LB.key=[W,H,dpr,si].join();
+  if(UBG.img&&UBG.tgt!==2){
+    LB.bg=mk(Math.round(w*d),Math.round(h*d),(g,cw,ch)=>{
+      const im=UBG.img,k=Math.max(cw/im.width,ch/im.height),iw=im.width*k,ih=im.height*k;
+      g.drawImage(im,(cw-iw)/2,(ch-ih)/2,iw,ih);
+      g.fillStyle=`rgba(5,3,12,${UBGDIM[UBG.dim]})`;g.fillRect(0,0,cw,ch);
+      const vg=g.createLinearGradient(0,ch*.5,0,ch);vg.addColorStop(0,'rgba(5,3,12,0)');vg.addColorStop(1,'rgba(5,3,12,.55)');g.fillStyle=vg;g.fillRect(0,ch*.5,cw,ch*.5);
+    });
+  }
+  LB.key=[W,H,dpr,si,UBG.v].join();
   const rs=(s=>()=>(s=(s*16807)%2147483647)/2147483647)(99+si);
   LB.stars=Array.from({length:110},()=>({x:rs()*w,y:rs()*hz*.85,s:.6+rs()*1.4,p:rs()*6.28,v:1+rs()*2.5}));
   const kind=[0,0,2,1,3,0,2,2,2,1,3,0,3,2,2,3][si%16];LB.kind=kind;
@@ -2369,7 +2445,7 @@ function lobbyBuild(){
 }
 function drawLobby(dt){
   const g=ctx;if(!g)return;
-  if(LB.key!==[W,H,dpr,SV.stage].join())lobbyBuild();
+  if(LB.key!==[W,H,dpr,SV.stage,UBG.v].join())lobbyBuild();
   LB.t+=dt;const t=LB.t,w=W,h=H,hz=h*.56,sky=LSKY[SV.stage%16];
   g.setTransform(1,0,0,1,0,0);g.drawImage(LB.bg,0,0);
   g.setTransform(dpr,0,0,dpr,0,0);
@@ -3360,10 +3436,10 @@ function render(){
   const g=ctx;
   g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle='#0d121b';g.fillRect(0,0,W,H);
   syncS();
-  const vw=viewW(),vh=viewH(),p=camSlot().p,T=G.anim,TL=getTile(G.si);
+  const vw=viewW(),vh=viewH(),p=camSlot().p,T=G.anim,TL=(UBG.tile&&UBG.tgt!==1)?UBG.tile:getTile(G.si);
   const sh=G.shake*9,cx=p.x+(Math.random()-.5)*sh,cy=p.y+(Math.random()-.5)*sh;
   g.setTransform(dpr*S,0,0,dpr*S,dpr*S*(vw/2-cx),dpr*S*(vh/2-cy));
-  const N=512,x0=Math.floor((cx-vw/2)/N)*N,y0=Math.floor((cy-vh/2)/N)*N;
+  const N=TL===UBG.tile?1024:512,x0=Math.floor((cx-vw/2)/N)*N,y0=Math.floor((cy-vh/2)/N)*N;
   for(let x=x0;x<cx+vw/2;x+=N)for(let y=y0;y<cy+vh/2;y+=N)g.drawImage(TL,x,y,N+1,N+1);
   for(const z of G.zones){
     if(z.k==='poison'){
