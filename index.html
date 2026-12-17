@@ -656,6 +656,41 @@ addIcon('trophy',g=>{rr(g,22,48,20,8,2,'#b8860b');rr(g,28,38,8,12,2,'#e0b04a');g
 const EVO_NEW={ice:1,axe:1,meteor:1,poison:1};
 for(const k in EVO_NEW)addIcon('e_'+k,g=>{const r=g.createRadialGradient(32,32,6,32,32,32);r.addColorStop(0,'rgba(255,240,170,.9)');r.addColorStop(.6,'rgba(255,190,60,.35)');r.addColorStop(1,'rgba(255,190,60,0)');g.fillStyle=r;g.fillRect(0,0,64,64);g.save();ICON_DRAW[k](g);g.restore();g.strokeStyle='#f0bf55';g.lineWidth=2.5;g.beginPath();g.roundRect(2,2,60,60,12);g.stroke();poly(g,[52,6,55,13,62,14,57,19,58,26,52,22,46,26,47,19,42,14,49,13],'#fff3b0')});
 
+/* ---------- 새 사냥꾼 6종 (v3~v8) ---------- */
+const HX=[
+  {cloak:'#2f5a3a',coat:'#1f2a24',col:'#9bd06a'},
+  {cloak:'#7fb8e0',coat:'#e8f4fb',col:'#8fd8ff'},
+  {cloak:'#5a3a24',coat:'#6a4a34',col:'#d0b080'},
+  {cloak:'#d8d2bc',coat:'#4a7a3a',col:'#7fe05a'},
+  {cloak:'#1c2a5a',coat:'#26346e',col:'#ffe27a'},
+  {cloak:'#a8182c',coat:'#cfd6e0',col:'#f0bf55'}];
+function hunterX(g,f,v){
+  const C=HX[v-3],b=f?-1.5:0,l=f?3:-3;g.translate(0,3);
+  ell(g,32,56,17,5,'rgba(0,0,0,.4)');
+  rr(g,25+l*.5,45,8,12,3,v===5?'#3a2a20':'#1c1626');rr(g,36-l*.5,45,8,12,3,v===5?'#3a2a20':'#1c1626');
+  g.fillStyle=C.cloak;g.beginPath();g.moveTo(22,24+b);g.quadraticCurveTo(8,44,11,54);g.lineTo(34,50);g.lineTo(38,26+b);g.closePath();g.fill();
+  rr(g,22,25+b,20,24,6,C.coat);rr(g,22,42+b,20,4,1,'#e0b04a');
+  rr(g,23,23+b,18,6,3,C.col);
+  ell(g,32,16+b,10,10.5,'#f3dcc6');
+  const hair=(c)=>{g.fillStyle=c;g.beginPath();g.ellipse(30,12+b,10,7,0,Math.PI,TAU);g.fill()};
+  if(v===3){g.fillStyle=C.cloak;g.beginPath();g.ellipse(32,14+b,13,13,0,Math.PI,TAU);g.fill();rr(g,19,12+b,5,14,2,C.cloak);rr(g,40,12+b,5,14,2,C.cloak);rr(g,24,19+b,16,3,1,'rgba(20,30,20,.55)')}
+  if(v===4){g.fillStyle='#eef6ff';g.beginPath();g.ellipse(32,14+b,11.5,11,0,Math.PI*.95,TAU*1.02);g.fill();rr(g,20,14+b,4,18,2,'#eef6ff');rr(g,22,6+b,20,2.5,1,'#bfe8ff');ell(g,32,6.5+b,2.2,2.2,'#6fc8ff')}
+  if(v===5){hair('#7a4a24');rr(g,22,3+b,20,11,4,'#7a7f8c');rr(g,22,10+b,20,3,0,'#5a5f6c');poly(g,[22,8+b,15,-3+b,26,5+b],'#efe6c8');poly(g,[42,8+b,49,-3+b,38,5+b],'#efe6c8');rr(g,26,23+b,12,5,2,'#7a4a24')}
+  if(v===6){hair('#5aa84a');rr(g,22,8+b,20,5,2,'#6b4a2c');ell(g,27,10.5+b,4,3.2,'#9be07a');ell(g,37,10.5+b,4,3.2,'#9be07a');ell(g,27,10.5+b,1.6,1.6,'#173');ell(g,37,10.5+b,1.6,1.6,'#173')}
+  if(v===7){hair('#cfc8e8');poly(g,[19,10+b,32,-17+b,45,10+b],'#26346e');ell(g,32,9+b,17,4,'#26346e');rr(g,23,6+b,18,3,0,'#ffe27a');ell(g,32,-5+b,3.2,3.2,'#ffe27a')}
+  if(v===8){hair('#d8b060');rr(g,22,2+b,20,12,5,'#cfd6e0');rr(g,26,13+b,12,2,0,'#9aa2b0');poly(g,[32,2+b,41,-9+b,36,4+b],'#c2253a');rr(g,21,8+b,3,12,1,'#cfd6e0');rr(g,40,8+b,3,12,1,'#cfd6e0')}
+  if(v!==8)ell(g,36,17+b,2.4,3,'#fff'),ell(g,37,17.5+b,1.3,1.8,'#1a1226');else ell(g,36,19+b,2,2.4,'#fff'),ell(g,37,19.5+b,1.1,1.5,'#1a1226');
+  line(g,40,32+b,48,38+b,C.coat,5);
+  if(v===3){line(g,46,40+b,55,27+b,'#6b4a2c',3);poly(g,[55,27+b,62,20+b,56,32+b],'#dfe6ee');line(g,17,38+b,9,30+b,'#6b4a2c',2.5);poly(g,[9,30+b,3,24+b,10,35+b],'#dfe6ee')}
+  if(v===4){line(g,47,44+b,50,12+b,'#cfe6f5',3);poly(g,[50,0+b,56,10+b,50,22+b,44,10+b],'#8fd8ff');poly(g,[50,3+b,53,10+b,50,18+b],'#e8faff');ell(g,50,10+b,12,12,'rgba(150,220,255,.2)')}
+  if(v===5){line(g,45,45+b,55,17+b,'#6b4a2c',3.5);poly(g,[52,15+b,63,12+b,62,29+b,54,25+b],'#c8ced8');poly(g,[56,18+b,61,17+b,60,25+b],'#eef2f8')}
+  if(v===6){ell(g,53,29+b,5.5,6.5,'#7fe05a');ell(g,53,30+b,3.2,3.5,'#c8ff9a');rr(g,51,19+b,4,7,1,'#cfd6dc');rr(g,50.5,17+b,5,3,1,'#6b4a2c');line(g,47,40+b,52,33+b,C.coat,4)}
+  if(v===7){line(g,47,46+b,52,14+b,'#d8a830',3);const r=g.createRadialGradient(52,11+b,1,52,11+b,10);r.addColorStop(0,'#fff');r.addColorStop(.5,'#ffe27a');r.addColorStop(1,'rgba(255,200,60,0)');g.fillStyle=r;g.fillRect(41,0+b,22,22);poly(g,[52,5+b,54,10+b,59,10+b,55,13+b,57,18+b,52,15+b,47,18+b,49,13+b,45,10+b,50,10+b],'#fff6c0')}
+  if(v===8){line(g,46,41+b,55,15+b,'#cfd6e0',3.5);line(g,50,30+b,59,26+b,'#f0bf55',3);ell(g,32,-6+b,8,2.6,'rgba(255,240,160,.8)')}
+  ell(g,47,39+b,3,3,'#f3dcc6');
+}
+for(let v=3;v<9;v++)SP['hunter'+v]=[0,1].map(f=>mk(64,64,g=>hunterX(g,f,v)));
+
 /* ================= 데이터 ================= */
 const TIERC=['var(--t0)','var(--t1)','var(--t2)','var(--t3)','var(--t4)','var(--t5)'];
 const TIERN=['일반','우수','희귀','영웅','전설','신화'];
@@ -698,7 +733,13 @@ const SPEC=[
 const CHARS=[
   {id:'luca',n:'사냥꾼 루카',v:0,start:'orb',cost:0,desc:'모든 피해 +5%. 달빛 구슬로 시작합니다.',bonus:{atk:.05}},
   {id:'bella',n:'마녀 벨라',v:1,start:'bolt',cost:900,desc:'재사용 시간 -8%. 천둥 번개로 시작합니다.',bonus:{cd:.08}},
-  {id:'sera',n:'성직자 세라',v:2,start:'garlic',cost:2000,desc:'최대 체력 +20%, 초당 회복 +0.4. 마늘 오라로 시작합니다.',bonus:{hp:.2,regen:.4}}
+  {id:'ren',n:'도적 렌',v:3,start:'dagger',cost:1400,desc:'이동 속도 +12%, 획득 범위 +20%. 은 단검으로 시작합니다.',bonus:{spd:.12,mag:.2}},
+  {id:'sera',n:'성직자 세라',v:2,start:'garlic',cost:2000,desc:'최대 체력 +20%, 초당 회복 +0.4. 마늘 오라로 시작합니다.',bonus:{hp:.2,regen:.4}},
+  {id:'iris',n:'서리 궁수 이리스',v:4,start:'ice',cost:2600,desc:'치명타 확률 +8%, 재사용 시간 -4%. 서리 창으로 시작합니다.',bonus:{crit:.08,cd:.04}},
+  {id:'gar',n:'전사 가르',v:5,start:'axe',cost:3200,desc:'최대 체력 +25%, 방어 +4%, 모든 피해 +4%. 회전 도끼로 시작합니다.',bonus:{hp:.25,def:.04,atk:.04}},
+  {id:'mori',n:'연금술사 모리',v:6,start:'poison',cost:5200,sp:1,desc:'★특수: 시작 레벨 +1. 경험치 +15%, 골드 +15%. 독안개로 시작합니다.',bonus:{xp:.15,gold:.15,startlv:1}},
+  {id:'nova',n:'점성술사 노바',v:7,start:'meteor',cost:8000,sp:1,desc:'★특수: 레벨업 카드 선택지 +1, 행운 +1. 모든 피해 +6%. 유성우로 시작합니다.',bonus:{atk:.06,choice:1,luck:1}},
+  {id:'adel',n:'성기사 아델',v:8,start:'cross',cost:11000,sp:1,desc:'★특수: 전투마다 부활 1회 추가. 최대 체력 +12%, 방어 +5%, 초당 회복 +0.3. 십자가로 시작합니다.',bonus:{hp:.12,def:.05,regen:.3,revive:1}}
 ];
 const STAGES=[
   {n:'달빛 묘지',dur:360,diff:1.15,gm:1,mini:'lord',fin:'reaper',desc:'버려진 묘지. 가장 쉬운 밤입니다.'},
@@ -779,16 +820,16 @@ const eqVal=id=>{const s=SLOTS.find(x=>x.id===id),e=SV.eq[id];return Math.round(
 const curChar=()=>CHARS.find(c=>c.id===SV.char)||CHARS[0];
 function meta(){
   const t=SV.tal,b=curChar().bonus,E=eqVal,sp=SV.sp||{};
-  return{atk:(t.atk||0)*.033+E('weapon')/100+(b.atk||0)+(sp.bless||0)*.04,hp:(t.hp||0)*.05+E('armor')/100+(b.hp||0)+(sp.iron||0)*.06,def:(t.def||0)*.016,
-    spd:(t.spd||0)*.016+E('boots')/100,xp:(t.xp||0)*.033+E('amulet')/100,mag:(t.mag||0)*.05+E('ring')/100+(sp.pull||0)*.12,
-    cd:(t.cd||0)*.012+(b.cd||0),crit:.05+(t.crit||0)*.008+E('helm')/100,regen:(t.regen||0)*.12+(b.regen||0),gold:(t.gold||0)*.04,boss:(sp.bane||0)*.08,bounty:sp.bounty||0};
+  return{atk:(t.atk||0)*.033+E('weapon')/100+(b.atk||0)+(sp.bless||0)*.04,hp:(t.hp||0)*.05+E('armor')/100+(b.hp||0)+(sp.iron||0)*.06,def:(t.def||0)*.016+(b.def||0),
+    spd:(t.spd||0)*.016+E('boots')/100+(b.spd||0),xp:(t.xp||0)*.033+E('amulet')/100+(b.xp||0),mag:(t.mag||0)*.05+E('ring')/100+(sp.pull||0)*.12+(b.mag||0),
+    cd:(t.cd||0)*.012+(b.cd||0),crit:.05+(t.crit||0)*.008+E('helm')/100+(b.crit||0),regen:(t.regen||0)*.12+(b.regen||0),gold:(t.gold||0)*.04+(b.gold||0),boss:(sp.bane||0)*.08,bounty:sp.bounty||0};
 }
 function power(){const m=meta();return Math.round(100*(1+m.atk)*(1+m.hp)*(1+m.def*2)*(1+m.spd*.5)*(1+m.cd)*(1+m.crit)*(1+m.regen*.1))}
 
 /* ---- 멀티플레이용: 내 능력치 요약과 받은 값 정리 ---- */
 function metaSnap(){
   const m=meta(),o={};for(const k in m)o[k]=Math.round(m[k]*1000)/1000;const c=curChar(),sp=SV.sp;
-  o.luck=sp.luck||0;o.revive=sp.revive||0;o.reroll=sp.reroll||0;o.choice=sp.choice||0;o.startlv=sp.startlv||0;
+  const cb=c.bonus||{};o.luck=(sp.luck||0)+(cb.luck||0);o.revive=(sp.revive||0)+(cb.revive||0);o.reroll=sp.reroll||0;o.choice=(sp.choice||0)+(cb.choice||0);o.startlv=(sp.startlv||0)+(cb.startlv||0);
   o.start=c.start;o.v=c.v;o.pw=power();return o;
 }
 function cleanMeta(x){
@@ -819,6 +860,9 @@ function mkSlot(i,m,nm,peer){
     lvl:1+sl,xp:0,need:need(1+sl),pend:sl,rr:1+(m.reroll||0),revive:m.revive||0,cards:3+(m.choice||0),
     run:{gold:0,soul:0,pc:{}},offer:[],ov:0,ot:0,dn:false,rv:0,gone:false};
 }
+function mkSlot2(i,m,nm,peer){
+  const s=mkSlot(i,m,nm,peer);if(!(s.weapons&&m.start in s.wt))s.wt[m.start||'orb']=.3;return s;
+}
 function newGame(state,specs,mi){
   G={state,t:0,anim:0,kills:0,si:0,S:STAGES[0],eid:0,pm:1,mp:null,pl:[],me:null,cur:null,
     enemies:[],proj:[],eb:[],gems:[],items:[],fx:[],txt:[],zones:[],bolts:[],
@@ -826,7 +870,7 @@ function newGame(state,specs,mi){
   specs=specs||[{m:metaSnap(),nm:''}];
   const n=specs.length;
   specs.forEach((sp,i)=>{
-    const s=mkSlot(i,sp.m,sp.nm,sp.peer);
+    const s=mkSlot2(i,sp.m,sp.nm,sp.peer);
     if(n>1){const a=i/n*TAU;s.p.x=Math.cos(a)*34;s.p.y=Math.sin(a)*34}
     G.pl.push(s);useP(s);refreshStat();G.hp=G.maxhp;
   });
@@ -1674,7 +1718,7 @@ function tabHunter(){
   for(const c of CHARS){
     const own=!!SV.chars[c.id],sel=SV.char===c.id;
     h+=`<div class="it ${sel?'sel':''} ${own?'':'lock'}"><div class="ico" style="--tc:${sel?'var(--gold)':'var(--line)'}"><img src="${portrait(c.v)}" alt=""></div>
-    <div class="info"><div class="n">${c.n}</div><div class="d">${c.desc}</div></div>
+    <div class="info"><div class="n">${c.n}${c.sp?' <small style="color:var(--gold)">★특수</small>':''}</div><div class="d">${c.desc}</div></div>
     <div class="act">${own?(sel?'<button class="btn sm alt" disabled>선택됨</button>':`<button class="btn sm" data-a="pick" data-id="${c.id}">선택</button>`):`<button class="btn sm" data-a="buy" data-id="${c.id}" ${SV.gold>=c.cost?'':'disabled'}>${cur('coin',c.cost)}</button>`}</div></div>`;
   }
   const m=meta();
@@ -2229,7 +2273,7 @@ function mpRender(){
   }else{
     const rows=mpRows(),isH=MP.role==='host';let list='';
     rows.slice(0,4).forEach((p,i)=>{
-      const pr=p.presence,mm=cleanMeta(pr.m),c=mm?CHARS[mm.v]:null;
+      const pr=p.presence,mm=cleanMeta(pr.m),c=mm?CHARS.find(x=>x.v===mm.v):null;
       list+=`<div class="it"><div class="ico"><img src="${portrait(mm?mm.v:0)}" alt=""></div><div class="info"><div class="n" style="color:${SLOTCOL[i]}">${esc(cleanNick(pr.n,i))}${pr.h?' <small style="color:var(--gold)">방장</small>':''}${p.isMe?' <small style="color:var(--dim)">나</small>':''}</div><div class="d">${c?esc(c.n):''}${mm?` · 전투력 ${mm.pw}`:''}${pr.ph==='play'&&!pr.h?' · 전투 중':''}</div></div></div>`;
     });
     const ready=rows.filter(p=>!p.isMe&&!p.presence.h&&p.presence.ph==='lobby').length,si=SV.stage,St=STAGES[si];
