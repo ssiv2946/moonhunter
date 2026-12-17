@@ -1343,7 +1343,7 @@ function burst(x,y,col,n,sp){if(isHost())evPush(['x',Math.round(x),Math.round(y)
 function hurt(e,d,kx,ky,kb){
   if(e.dead)return;
   let c=false;d*=G.st.dmg;if(e.boss&&G.m.boss)d*=1+G.m.boss;if(Math.random()<G.st.crit){d*=G.st.cdm;c=true}
-  d=Math.max(1,Math.round(d));{const cs=G.cur;if(cs&&cs.ct){const dd=Math.min(d,Math.max(0,e.hp));cs.ct.d+=dd;if(e.boss)cs.ct.b+=dd}}e.hp-=d;e.flash=.09;
+  if(e.boss&&bossGuard(e))d*=.6;d=Math.max(1,Math.round(d));{const cs=G.cur;if(cs&&cs.ct){const dd=Math.min(d,Math.max(0,e.hp));cs.ct.d+=dd;if(e.boss)cs.ct.b+=dd}}e.hp-=d;e.flash=.09;
   const l=Math.hypot(kx,ky)||1,k=(kb||90)*(e.boss?.1:e.elite?.4:1);e.vx+=kx/l*k;e.vy+=ky/l*k;
   floatTxt(e.x,e.y-e.r-6,d,c?'#ffd24a':e.boss?'#c9a6ff':'#fff',c);
   if(e.hp<=0)kill(e);else if(c)snd('crit',900,.12,'triangle',.02,0,90);else snd('hit',220,.05,'square',.015,-90,45);
@@ -2065,6 +2065,8 @@ function angD(a,b){return Math.abs(((a-b+Math.PI)%TAU+TAU)%TAU-Math.PI)}
 function bul(x,y,a,sp,c,r,dm,life){G.eb.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,dmg:dm,r:r||8,c:c||0,life:life||4.4})}
 function bTick(e,key,iv,dt,fn){const a=e.ac||(e.ac={});let v=(a[key]===undefined?iv*.55:a[key])-dt;if(v<=0){fn();v+=iv;if(v<0)v=0}a[key]=v}
 
+/* 보스에게 너무 붙으면 보호막: 받는 피해 감소 (붙어서 녹이기 방지) */
+function bossGuard(e){const R=e.r*1.6+59;for(const s of G.pl)if(!s.dn&&Math.hypot(s.p.x-e.x,s.p.y-e.y)<R)return true;return false}
 function bossAI(e,dt,ts,bp,d,dx,dy,al){
   const R={sp:e.sp*(e.frz>0||e.slow>0?.5:1)*.8,mx:dx/d,my:dy/d};
   const nb=G.nbs||1,den=Math.min(2.4,1+.45*(nb-1)),F=1+Math.min(.3,(((G.S&&G.S.diff)||1)-1)*.05);
@@ -2104,8 +2106,24 @@ function bossAI(e,dt,ts,bp,d,dx,dy,al){
     if(e.chg<=0&&e.dc.end)e.dc.end();
     return R;
   }
+  /* 근접 방어: 가까이 붙어 있으면 경고 후 반격 파동을 터뜨리고 멀리 순간이동 → 붙어서 녹이는 전략 방지 */
+  {
+    const NR=e.r*1.6+45;let near=false;
+    for(const s of al)if(!s.dn&&Math.hypot(s.p.x-e.x,s.p.y-e.y)<NR+14){near=true;break}
+    e.nz=near?(e.nz||0)+dt:Math.max(0,(e.nz||0)-dt*2);e.nc=Math.max(0,(e.nc||0)-dt);
+    if(e.nz>.6&&e.nc<=0){
+      e.nz=0;e.nc=3.6;
+      slam(.75,()=>{
+        for(const s of al)if(Math.hypot(s.p.x-e.x,s.p.y-e.y)<NR)hurtPlayer(e.dmg*.9,s);
+        ring(18,175,rnd(0,TAU),5,8);burst(e.x,e.y,'#ffe9a0',26,260);G.shake=Math.max(G.shake,.4);snd('boss',120,.4,'sawtooth',.06,-50,0);
+        const a=Math.atan2(e.y-ts.p.y,e.x-ts.p.x)+rnd(-.7,.7);
+        burst(e.x,e.y,'#7fffd0',14,170);e.x=ts.p.x+Math.cos(a)*330;e.y=ts.p.y+Math.sin(a)*330;burst(e.x,e.y,'#7fffd0',14,170);snd('warp',380,.3,'sine',.04,300,0);
+      });
+      R.sp=0;return R;
+    }
+  }
   /* 기본 이동: 적당한 거리를 두고 맴돕니다 */
-  if(d<240){R.mx=-dx/d;R.my=-dy/d}
+  if(d<240){R.mx=-dx/d;R.my=-dy/d;R.sp=Math.max(R.sp*2.8,d<150?170:135)}
   else if(d>370){R.sp*=d>600?3.2:1.8}
   else{e.dirT=(e.dirT||0)-dt;if(e.dirT<=0){e.dirT=3.5;e.mdir=Math.random()<.5?1:-1}const s=e.mdir||1;R.mx=-dy/d*s;R.my=dx/d*s;R.sp*=.55}
   if(e.k==='golem')R.sp*=.7;
@@ -3407,12 +3425,13 @@ function drawEnemy(e){
     g.save();g.fillStyle=`rgba(255,50,40,${.1+pr*.28})`;g.beginPath();g.arc(e.x,e.y,BOMBR,0,TAU);g.fill();
     g.strokeStyle=`rgba(255,90,60,${.5+Math.sin(G.anim*30)*.3})`;g.lineWidth=3;g.stroke();
     g.fillStyle=`rgba(255,140,60,${.2+pr*.3})`;g.beginPath();g.arc(e.x,e.y,BOMBR*pr,0,TAU);g.fill();g.restore();
-  }else if(e.tel>0&&RINGTEL[e.k]){
+  }else if(e.tel>0&&(RINGTEL[e.k]||(e.boss&&!e.cx&&!e.cy))){
     g.save();g.strokeStyle=`rgba(255,40,60,${.5+Math.sin(G.anim*30)*.3})`;g.lineWidth=3;g.beginPath();g.arc(e.x,e.y,e.r*1.6+(1-Math.min(1,e.tel/.9))*40,0,TAU);g.stroke();g.restore();
   }else if(e.tel>0){
     g.save();g.translate(e.x,e.y);g.rotate(Math.atan2(e.cy,e.cx));g.fillStyle=`rgba(255,40,60,${.16+Math.sin(G.anim*30)*.1})`;g.fillRect(0,-e.r,290,e.r*2);g.restore();
   }
   spr(set[f],e.x,e.y+bob,e.sc,e.face);
+  if(e.boss&&bossGuard(e)){g.save();g.strokeStyle=`rgba(140,200,255,${.35+Math.sin(G.anim*14)*.15})`;g.lineWidth=3;g.setLineDash([10,8]);g.beginPath();g.arc(e.x,e.y,e.r*1.6+59,0,TAU);g.stroke();g.restore()}
 }
 const SLOTCOL=['#ffe28a','#8fd0ff','#9dffa8','#ff9fd0'];
 function drawPlayer(s){
