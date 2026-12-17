@@ -885,7 +885,7 @@ const TAL=[
 ];
 const talCost=(t,l)=>Math.round(t.c0*Math.pow(t.g,l));
 const SPEC=[
-  {id:'revive',n:'불사의 의지',ic:'revive',max:5,costs:[6,14,24,38,56],d:'쓰러져도 체력 50%로 부활합니다. (+1회)'},
+  {id:'revive',n:'불사의 의지',ic:'revive',max:2,costs:[6,14],d:'쓰러져도 체력 50%로 부활합니다. (+1회)'},
   {id:'reroll',n:'운명의 주사위',ic:'dice',max:6,costs:[3,6,10,15,22,32],d:'레벨업 때 다시 뽑기 +1회'},
   {id:'choice',n:'넓은 시야',ic:'cards',max:2,costs:[14,40],d:'레벨업 선택지가 1장 늘어납니다.'},
   {id:'startlv',n:'숙련된 사냥꾼',ic:'xpgem',max:6,costs:[4,8,14,22,34,50],d:'전투를 한 단계 높은 레벨로 시작합니다. (+1)'},
@@ -981,7 +981,11 @@ function mergeInto(d,j){if(!j||typeof j!=='object')return d;for(const k in d){if
   for(const k of['tal','sp','chars','cleared','best'])if(j[k]&&typeof j[k]==='object')Object.assign(d[k],j[k]);return d}
 let SV=defSave();
 try{mergeInto(SV,JSON.parse(localStorage.getItem(SAVEKEY)))}catch(e){}
-function persist(ns){SV.ts=Date.now();try{localStorage.setItem(SAVEKEY,JSON.stringify(SV))}catch(e){}if(!ns&&typeof cloudSched==='function')cloudSched()}
+/* 최대 레벨이 줄어든 항목은 초과분 영혼석을 돌려주고 최대치로 맞춤 */
+const SPOLD={revive:[6,14,24,38,56]};
+function fixSP(){let ch=false;for(const s of SPEC){const l=(SV.sp||{})[s.id]||0;if(l>s.max){const old=SPOLD[s.id]||s.costs;for(let i=s.max;i<l;i++)SV.soul+=old[i]||0;SV.sp[s.id]=s.max;ch=true}}return ch}
+fixSP();
+function persist(ns){fixSP();SV.ts=Date.now();try{localStorage.setItem(SAVEKEY,JSON.stringify(SV))}catch(e){}if(!ns&&typeof cloudSched==='function')cloudSched()}
 const eqVal=id=>{const s=SLOTS.find(x=>x.id===id),e=SV.eq[id];return Math.round(s.base[e.t]*.88*(1+.09*(e.l-1))*10)/10};
 const curChar=()=>CHARS.find(c=>c.id===SV.char)||CHARS[0];
 function meta(){
