@@ -74,6 +74,22 @@ img{-webkit-user-drag:none}
 #loot{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;font:16px var(--display)}
 #loot span{display:flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid var(--line)}
 #loot img{width:22px;height:22px}
+#ctb{width:min(92vw,460px);display:flex;flex-direction:column;gap:7px;padding:10px 12px;border-radius:16px;background:rgba(18,12,32,.82);border:2px solid #4a3a70;font:14px var(--body)}
+#ctb h3{margin:0;font:16px var(--display);color:var(--gold);text-align:center}
+#ctb[hidden]{display:none}
+.ct{display:flex;flex-direction:column;gap:3px;padding:6px 8px;border-radius:12px;background:rgba(255,255,255,.05);border:1.5px solid transparent}
+.ct.mvp{border-color:#ffd24a;background:rgba(255,210,74,.08)}
+.ctn{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font:15px var(--display)}
+.ctn i{width:10px;height:10px;border-radius:50%;flex:none}
+.ctn em{font:11px var(--display);font-style:normal;color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:0 6px}
+.ctn b{font:11px var(--display);border-radius:999px;padding:1px 7px;color:#d8d0f0;background:rgba(122,92,200,.35)}
+.ctn b.cm{background:#ffd24a;color:#3a2600}
+.ctbar{position:relative;height:20px;border-radius:10px;background:rgba(0,0,0,.4);overflow:hidden}
+.ctbar span{position:absolute;left:0;top:0;bottom:0;border-radius:10px;opacity:.85}
+.ctbar u{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-decoration:none;font:12px var(--display);color:#fff;text-shadow:0 1px 2px #000}
+.cts{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12px;color:var(--dim)}
+.cts b{color:#fff;font-weight:700}
+@media (max-width:560px){#ctb{padding:8px 9px;gap:5px}.ct{padding:5px 7px}.cts{font-size:11px;gap:1px 9px}}
 </style>
 <style>
 #lobby{position:fixed;inset:0;display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(12,8,22,.9),rgba(8,5,16,.96))}
@@ -323,6 +339,7 @@ img{-webkit-user-drag:none}
   <h2 id="endtitle">쓰러졌습니다</h2>
   <p id="endmsg"></p>
   <div id="res"></div>
+  <div id="ctb" hidden></div>
   <div id="loot"></div>
   <button class="btn" id="againbtn">로비로</button>
 </section>
@@ -1122,7 +1139,7 @@ function mkSlot(i,m,nm,peer){
   return{i,nm:nm||'',peer:peer||null,m,hv:m.v||0,p:{x:0,y:0,face:1,inv:0,mv:false},hp:120,maxhp:120,st:null,
     weapons:{[m.start||'orb']:1},pass:{},evo:{},wt:{orb:0,bolt:.8,cross:.8,fire:.8,bats:.8},da:0,gtick:0,gpulse:0,gR:0,dpos:[],
     lvl:1+sl,xp:0,need:need(1+sl),pend:sl,rr:1+(m.reroll||0),revive:m.revive||0,cards:3+(m.choice||0),
-    run:{gold:0,soul:0,pc:{}},offer:[],ov:0,ot:0,dn:false,rv:0,gone:false};
+    run:{gold:0,soul:0,pc:{}},offer:[],ov:0,ot:0,dn:false,rv:0,gone:false,ct:{d:0,b:0,k:0,r:0,t:0}};
 }
 function mkSlot2(i,m,nm,peer){
   const s=mkSlot(i,m,nm,peer);if(!(s.weapons&&m.start in s.wt))s.wt[m.start||'orb']=.3;return s;
@@ -1245,13 +1262,14 @@ function banner(s){bannerTxt=s;bannerT=2.6;if(isHost())evPush(['b',s])}
 /* ---------- 적 생성 ---------- */
 function spawnEnemy(k,x,y,o){
   o=o||{};const d=ENEMY[k],St=G.S,prog=Math.min(1.3,G.t/St.dur);
-  let m=(1+prog*2.8)*St.diff*(1+.25*(G.pm-1));
-  if(d.boss)m=St.diff*(o.final?3:1.7)*(1+prog*.6)*(G.pm>1?1.25:1);
+  const LT=Math.max(0,prog-.45);
+  let m=(1+prog*2.8)*(1+LT*LT*6)*St.diff*(1+.25*(G.pm-1));
+  if(d.boss)m=St.diff*(o.final?3:1.7)*(1+prog*.6)*(1+LT*.5)*(G.pm>1?1.25:1);
   if(o.elite)m*=8;
   const mh=d.boss?1:St.mh||1,md=d.boss?1:St.md||1,ms=d.boss?1:St.ms||1;  /* 스테이지 9+ 잡몹 강화 */
   m*=mh;
-  const el=o.elite?1:0,e={id:(++G.eid)&65535,k,x,y,vx:0,vy:0,hp:d.hp*m,mhp:d.hp*m,sp:d.sp*ms*(d.boss?1:rnd(.92,1.08))*(1+Math.min(.3,prog*.3)),
-    dmg:d.dmg*md*(1+prog*.9)*(St.dm||1+(St.diff-1)*.4)*(el?1.3:1)*(d.boss&&G.pm>1?1+.1*(G.pm-1):1),r:d.r*(el?1.4:1),xp:d.xp*(el?6:1),sc:d.sc*(el?1.4:1),
+  const el=o.elite?1:0,e={id:(++G.eid)&65535,k,x,y,vx:0,vy:0,hp:d.hp*m,mhp:d.hp*m,sp:d.sp*ms*(d.boss?1:rnd(.92,1.08))*(1+Math.min(.3,prog*.3)+Math.max(0,prog-.6)*.3),
+    dmg:d.dmg*md*(1+prog*.9+LT*LT*2.5)*(St.dm||1+(St.diff-1)*.4)*(el?1.3:1)*(d.boss&&G.pm>1?1+.1*(G.pm-1):1),r:d.r*(el?1.4:1),xp:d.xp*(el?6:1),sc:d.sc*(el?1.4:1),
     flash:0,slow:0,frz:0,hd:0,hc:0,ph:rnd(0,TAU),dead:false,boss:!!d.boss,elite:!!el,final:!!o.final,face:1,bt:rnd(2,4),tel:0,chg:0,cx:0,cy:0};
   G.enemies.push(e);return e;
 }
@@ -1320,7 +1338,7 @@ function burst(x,y,col,n,sp){if(isHost())evPush(['x',Math.round(x),Math.round(y)
 function hurt(e,d,kx,ky,kb){
   if(e.dead)return;
   let c=false;d*=G.st.dmg;if(e.boss&&G.m.boss)d*=1+G.m.boss;if(Math.random()<G.st.crit){d*=G.st.cdm;c=true}
-  d=Math.max(1,Math.round(d));e.hp-=d;e.flash=.09;
+  d=Math.max(1,Math.round(d));{const cs=G.cur;if(cs&&cs.ct){const dd=Math.min(d,Math.max(0,e.hp));cs.ct.d+=dd;if(e.boss)cs.ct.b+=dd}}e.hp-=d;e.flash=.09;
   const l=Math.hypot(kx,ky)||1,k=(kb||90)*(e.boss?.1:e.elite?.4:1);e.vx+=kx/l*k;e.vy+=ky/l*k;
   floatTxt(e.x,e.y-e.r-6,d,c?'#ffd24a':e.boss?'#c9a6ff':'#fff',c);
   if(e.hp<=0)kill(e);else if(c)snd('crit',900,.12,'triangle',.02,0,90);else snd('hit',220,.05,'square',.015,-90,45);
@@ -1352,7 +1370,7 @@ function gearPiece(){
   banner(`장비 조각 획득: ${s.n} +${n}`);
 }
 function kill(e){
-  e.dead=true;G.kills++;uiDirty=true;
+  e.dead=true;G.kills++;uiDirty=true;if(G.cur&&G.cur.ct)G.cur.ct.k++;
   const gm=G.S.gm,lk=G.st.luck;
   burst(e.x,e.y,e.boss?'#a45be8':'#c2253a',e.boss?30:e.elite?16:7,e.boss?220:130);
   if(e.boss){
@@ -1378,7 +1396,7 @@ function kill(e){
 function hurtPlayer(d,s){
   s=s||G.cur;if(!s||s.dn||G.state!=='play'||s.p.inv>0)return;
   const prev=G.cur;useP(s);const p=G.p;
-  d=Math.max(1,d*(1-G.st.def));G.hp-=d;p.inv=.7;if(s===G.me)G.shake=.28;uiDirty=true;snd('ouch',120,.2,'sawtooth',.05,-60,0);
+  d=Math.max(1,d*(1-G.st.def));G.hp-=d;if(s.ct)s.ct.t+=d;p.inv=.7;if(s===G.me)G.shake=.28;uiDirty=true;snd('ouch',120,.2,'sawtooth',.05,-60,0);
   floatTxt(p.x,p.y-30,Math.round(d),'#ff6a7e');burst(p.x,p.y,'#d12b45',10,160);
   if(G.hp<=0){
     if(G.revive>0){
@@ -1900,6 +1918,25 @@ function pickOffer(i){
 }
 
 /* ================= 종료 ================= */
+const fmtN=n=>{n=Math.round(n);return n<1000?String(n):n<1e6?(n/1e3).toFixed(n<1e4?1:0).replace(/\.0$/,'')+'k':(n/1e6).toFixed(1).replace(/\.0$/,'')+'M'};
+const CTCOL=['#ff7a8a','#7fd4ff','#ffd24a','#8dff9d'];
+/* 멀티 기여도: 플레이어별 피해·처치·보스 피해·부활·받은 피해 */
+function ctPanel(){
+  const box=$('ctb'),L=G.pl;
+  if(!box)return;
+  if(L.length<2){box.hidden=true;box.innerHTML='';return}
+  const C=s=>s.ct||{d:0,b:0,k:0,r:0,t:0};
+  const tot=L.reduce((a,s)=>a+C(s).d,0)||1,top=Math.max(1,...L.map(s=>C(s).d));
+  const lead=k=>{const m=Math.max(...L.map(s=>C(s)[k]));return m>0?L.filter(s=>C(s)[k]===m).map(s=>s.i):[]};
+  const AW=[['d','MVP'],['k','처치왕'],['b','보스 사냥꾼'],['r','구원자'],['t','방패']];
+  const lw={};for(const[k,n]of AW)for(const i of lead(k))(lw[i]||(lw[i]=[])).push(n);
+  let h='<h3>기여도</h3>';
+  for(const s of L){
+    const c=C(s),pct=Math.round(c.d/tot*100),col=CTCOL[s.i%4],aw=(lw[s.i]||[]);
+    h+=`<div class="ct${aw.includes('MVP')?' mvp':''}"><div class="ctn"><i style="background:${col}"></i><span>${esc(s.nm||'P'+(s.i+1))}</span>${s===G.me?'<em>나</em>':''}${aw.map(a=>`<b class="${a==='MVP'?'cm':'ca'}">${a}</b>`).join('')}</div><div class="ctbar"><span style="width:${Math.max(2,c.d/top*100)}%;background:${col}"></span><u>${fmtN(c.d)} · ${pct}%</u></div><div class="cts"><span>처치 <b>${fmtN(c.k)}</b></span><span>보스 피해 <b>${fmtN(c.b)}</b></span><span>부활 <b>${c.r}</b></span><span>받은 피해 <b>${fmtN(c.t)}</b></span></div></div>`;
+  }
+  box.innerHTML=h;box.hidden=false;
+}
 function endRun(win){
   if(G.state!=='play')return;
   useP(G.me);
@@ -1919,6 +1956,7 @@ function endRun(win){
   const mate=G.pl.length>1?` 동료 ${G.pl.length-1}명과 함께했습니다.`:'';
   $('endmsg').textContent=(win?`${St.n}의 밤을 지켜냈습니다.`:'어둠이 사냥꾼을 삼켰습니다. 모은 보상은 그대로 가져갑니다.')+mate;
   $('res').innerHTML=`<div>${fmt(G.t)}<small>버틴 시간</small></div><div>${G.kills}<small>처치 수</small></div><div>Lv ${G.lvl}<small>도달 레벨</small></div>`;
+  ctPanel();
   let l=`<span><img src="${ICON.coin}" alt="">+${gold}</span>`;
   if(soul)l+=`<span><img src="${ICON.soul}" alt="">+${soul}</span>`;
   for(const id in pc){const s=SLOTS.find(x=>x.id===id);l+=`<span><img src="${ICON['eq_'+id]}" alt="">${s.n} 조각 +${pc[id]}</span>`}
@@ -1957,10 +1995,10 @@ function updFx(dt){
 function updRevive(dt){
   for(const d of G.pl){
     if(!d.dn||d.gone)continue;
-    let near=false;for(const o of G.pl)if(!o.dn&&Math.hypot(o.p.x-d.p.x,o.p.y-d.p.y)<64){near=true;break}
+    let near=false,by=null;for(const o of G.pl)if(!o.dn&&Math.hypot(o.p.x-d.p.x,o.p.y-d.p.y)<64){near=true;by=o;break}
     useP(d);
     if(near)G.rv+=dt/3;else G.rv=Math.max(0,G.rv-dt*.5);
-    if(G.rv>=1){G.rv=0;G.dn=false;G.hp=Math.round(G.maxhp*.5);G.p.inv=2;banner((G.nm||'동료')+' 부활!');snd('rev',420,.5,'triangle',.05,0,0);burst(G.p.x,G.p.y,'#fff3b0',24,240)}
+    if(G.rv>=1){G.rv=0;G.dn=false;if(by&&by.ct)by.ct.r++;G.hp=Math.round(G.maxhp*.5);G.p.inv=2;banner((G.nm||'동료')+' 부활!');snd('rev',420,.5,'triangle',.05,0,0);burst(G.p.x,G.p.y,'#fff3b0',24,240)}
   }
 }
 function update(dt){
@@ -1974,8 +2012,11 @@ function update(dt){
   for(const s of G.pl){useP(s);G.p.inv-=dt;if(!G.dn&&G.st.regen>0&&G.hp<G.maxhp)G.hp=Math.min(G.maxhp,G.hp+G.st.regen*dt)}
   useP(me);
   for(const it of G.items)it.life-=dt;
+  G.lt=G.lt||0;
+  if(prog>=.5&&!(G.lt&1)){G.lt|=1;banner('밤이 깊어집니다… 적이 강해집니다')}
+  if(prog>=.75&&!(G.lt&2)){G.lt|=2;banner('어둠이 절정에 달합니다!');G.shake=Math.max(G.shake,.3)}
   const bossUp=G.enemies.some(e=>e.boss&&!e.dead);
-  G.sa+=dt*(1+prog*7.5)*(St.sw||1+(St.diff-1)*.35)*(G.ev>=EVT.length?.5:1)*(1+.6*(pm-1))*(bossUp?.5:1);
+  G.sa+=dt*(1+prog*7.5)*(1+Math.max(0,prog-.5)*1.6)*(St.sw||1+(St.diff-1)*.35)*(G.ev>=EVT.length?.5:1)*(1+.6*(pm-1))*(bossUp?.5:1);
   const maxE=Math.min(380,130+prog*320)*(1+.4*(pm-1));
   if(!(G.endT>0)){
     while(G.sa>=1){G.sa--;if(G.enemies.length<maxE){const[x,y]=ringPos(30);spawnEnemy(pickType(prog),x,y)}}
@@ -2535,7 +2576,7 @@ function mpSendAB(){
 function mpSendC(){
   const m=G.mp;syncS();
   mpEmit('mhc',{q:m.seqC=(m.seqC||0)+1,st:G.state,t:Math.round(G.t*10)/10,k:G.kills,
-    pl:G.pl.map(s=>({w:Object.entries(s.weapons),p:Object.entries(s.pass),e:Object.entries(s.evo),r:[s.run.gold,s.run.soul],pc:s.run.pc,rr:s.rr,ov:s.ov,of:s.offer.map(encOffer),nd:s.need,lv:s.lvl}))});
+    pl:G.pl.map(s=>({w:Object.entries(s.weapons),p:Object.entries(s.pass),e:Object.entries(s.evo),r:[s.run.gold,s.run.soul],pc:s.run.pc,rr:s.rr,ct:[s.ct.d,s.ct.b,s.ct.k,s.ct.r,s.ct.t].map(Math.round),ov:s.ov,of:s.offer.map(encOffer),nd:s.need,lv:s.lvl}))});
 }
 function mpTick(dt){
   const m=G.mp;
@@ -2621,6 +2662,7 @@ function applyC(c){
     else if(!of.length&&G.offer.length){G.offer=[];hideCards()}
     if(G.offer.length&&mp.picked!==G.ov&&G.lu!==G.ov){mp.cardAt=performance.now();showCards()}
   }
+  (Array.isArray(c.pl)?c.pl:[]).forEach((x,i)=>{const s=G.pl[i];if(s&&x&&Array.isArray(x.ct)){const a=x.ct.map(v=>Math.max(0,+v||0));s.ct={d:a[0]||0,b:a[1]||0,k:a[2]||0,r:a[3]||0,t:a[4]||0}}});
   G.kills=+c.k||G.kills;
   if(c.st!=='play'&&G.state==='play'){G.t=+c.t||G.t;endRun(c.st==='win')}
 }
