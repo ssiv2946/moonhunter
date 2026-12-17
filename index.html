@@ -2693,6 +2693,229 @@ function mpAct(act,ds){
     const d=act==='mpst+'?1:-1,n=SV.stage+d;if(n>=0&&n<STAGES.length&&stageUnlocked(n)){SV.stage=n;persist();mpRender()}
   }else if(act==='mpcopy'){try{navigator.clipboard.writeText(MP.code).then(()=>toast('코드를 복사했습니다'),()=>toast('코드를 직접 알려 주세요'))}catch(e){toast('코드를 직접 알려 주세요')}}
 }
+/* ================= 브금 (WebAudio로 직접 연주) ================= */
+const MIDI=m=>440*Math.pow(2,(m-69)/12);
+const QUAL={m:[0,3,7],M:[0,4,7]};
+const SC_MIN=[0,2,3,5,7,8,10],SC_MAJ=[0,2,4,5,7,9,11];
+/* 멜로디 글자: 1~9 = 음계 1~9도, a~e = 10~14도, A~G = 아래 옥타브(−7~−1도), '.' 쉼, '-' 이어짐 */
+function degSemi(sc,ch){
+  let d;
+  if(ch>='1'&&ch<='9')d=ch.charCodeAt(0)-49;
+  else if(ch>='a'&&ch<='e')d=ch.charCodeAt(0)-97+9;
+  else if(ch>='A'&&ch<='G')d=ch.charCodeAt(0)-65-7;
+  else return null;
+  return sc[((d%7)+7)%7]+12*Math.floor(d/7);
+}
+/* ---- 악기 ---- */
+function mkBus(A,dest){
+  const nb=A.createBuffer(1,A.sampleRate,A.sampleRate),d=nb.getChannelData(0);let s=12345;
+  for(let i=0;i<d.length;i++){s=(s*1103515245+12345)&0x7fffffff;d[i]=s/0x3fffffff-1}
+  const lead=A.createBiquadFilter();lead.type='lowpass';lead.frequency.value=5200;lead.Q.value=.4;
+  const bass=A.createBiquadFilter();bass.type='lowpass';bass.frequency.value=900;
+  const pad=A.createGain(),drum=A.createGain();
+  lead.connect(dest);bass.connect(dest);pad.connect(dest);drum.connect(dest);
+  return{A,nb,lead,bass,pad,drum};
+}
+function envOsc(B,out,t,f,dur,v,type,det,atk,sus,rel){
+  const A=B.A,o=A.createOscillator(),g=A.createGain();
+  o.type=type;o.frequency.value=f;if(det)o.detune.value=det;
+  const e1=t+Math.min(dur,.22);
+  g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+(atk||.01));
+  g.gain.exponentialRampToValueAtTime(Math.max(.0002,v*sus),e1);
+  g.gain.setValueAtTime(Math.max(.0002,v*sus),Math.max(e1,t+dur));
+  g.gain.exponentialRampToValueAtTime(.0001,t+dur+(rel||.06));
+  o.connect(g);g.connect(out);o.start(t);o.stop(t+dur+(rel||.06)+.02);
+}
+function iLead(B,t,m,dur,v,type){const f=MIDI(m);envOsc(B,B.lead,t,f,dur,v,type||'square',-6,.012,.6);envOsc(B,B.lead,t,f,dur,v,type||'square',6,.012,.6)}
+function iPluck(B,t,m,v,len){const f=MIDI(m),L=len||.5;envOsc(B,B.lead,t,f,.02,v,'triangle',0,.004,.9,L);envOsc(B,B.lead,t,f*2,.02,v*.35,'sine',0,.002,.9,L*.6)}
+function iBass(B,t,m,dur,v,type){const f=MIDI(m);envOsc(B,B.bass,t,f,dur,v,type||'sawtooth',0,.006,.7,.05);envOsc(B,B.bass,t,f,dur,v*.9,'sine',0,.006,.9,.05)}
+function iPad(B,t,notes,dur,v){
+  for(const m of notes){const f=MIDI(m);
+    for(const dt of[-9,9]){
+      const A=B.A,o=A.createOscillator(),g=A.createGain();o.type='sawtooth';o.frequency.value=f;o.detune.value=dt;
+      g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+Math.min(.5,dur*.35));g.gain.setValueAtTime(v,t+dur*.65);g.gain.linearRampToValueAtTime(.0001,t+dur+.25);
+      o.connect(g);g.connect(B.pad);o.start(t);o.stop(t+dur+.3);
+    }
+  }
+}
+function nz(B,t,dur,v,type,f,q,dest){
+  const A=B.A,s=A.createBufferSource(),fl=A.createBiquadFilter(),g=A.createGain();
+  s.buffer=B.nb;fl.type=type;fl.frequency.value=f;fl.Q.value=q||1;
+  g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  s.connect(fl);fl.connect(g);g.connect(dest||B.drum);s.start(t,(t*7.13)%.6);s.stop(t+dur+.02);
+}
+function dKick(B,t,v){
+  const A=B.A,o=A.createOscillator(),g=A.createGain();o.type='sine';
+  o.frequency.setValueAtTime(155,t);o.frequency.exponentialRampToValueAtTime(42,t+.13);
+  g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+.24);
+  o.connect(g);g.connect(B.drum);o.start(t);o.stop(t+.26);
+  nz(B,t,.02,v*.25,'highpass',2500,1);
+}
+function dSnare(B,t,v){nz(B,t,.16,v,'bandpass',1900,.8);envOsc(B,B.drum,t,190,.04,v*.5,'triangle',0,.002,.3,.08)}
+function dHat(B,t,v,open){nz(B,t,open?.16:.045,v,'highpass',8200,.7)}
+function dCrash(B,t,v){nz(B,t,1.1,v,'highpass',4200,.6)}
+/* ---- 곡 데이터 ---- */
+const MEL_CH=(c,o)=>c.map(x=>[x[0]+(o||0),x[1]]);
+const SONGS={
+  /* 로비: 달빛 아래 (느리고 몽환적, 오르골 + 패드) */
+  lobby:{bpm:76,root:45,base:24,scale:SC_MIN,loop:true,intro:0,sec:[
+    {ch:[[0,'m'],[8,'M'],[3,'M'],[10,'M'],[0,'m'],[8,'M'],[5,'m'],[7,'M']],
+     mel:['3---5---6-5-3---','4---6---8---6---','5---8---a---8---','2---4---7---4---','3---5---6---8---','6---8---a---8---','6---4---6---8---','5---2---5---2---']},
+    {ch:[[0,'m'],[8,'M'],[3,'M'],[10,'M'],[5,'m'],[0,'m'],[7,'M'],[7,'M']],
+     mel:['8---6-5-3-5-6---','8---a-9-8-6-4---','a---8-6-5-6-8---','7---9-b-9-7-5---','8---6---4---6---','8---5---3---5---','5-2-5-9-9---2---','5---------------']}],
+    fn(c){
+      const{B,st,t,sd,root,q}=c;
+      if(st===0)iPad(B,t,[root+12,root+12+q[1],root+12+q[2]],16*sd,.028);
+      if(st===0||st===8)iBass(B,t,root,7*sd,.1,'triangle');
+      if(st%2===0){const k=(st>>1)%4,n=[q[0],q[1],q[2],q[1]][k];iPluck(B,t,root+12+n,.05,.55)}
+      if(!c.intro)doMel(c,'triangle',.075,.95);
+      if(st===0&&c.bi===0&&c.bar>=8)dHat(B,t,.02,true);
+    }},
+  /* 전투: 밤의 사냥 (빠르고 몰아치는 단조) */
+  battle:{bpm:148,root:38,base:24,scale:SC_MIN,loop:true,intro:1,sec:[
+    {ch:[[0,'m'],[8,'M'],[3,'M'],[10,'M'],[0,'m'],[8,'M'],[7,'M'],[7,'M']],
+     mel:['8-.8a-8.5-.35-8.','d-.db-a.8-.a8-6.','e-.ec-a.c-.ea-c.','b-.be-c.b-.8b-e.','8.8.5.5.3.3.5.8.','6.6.8.8.a.a.8.6.','5.5.8.8.9.9.8.5.','9.8.5.8.9.8.5...']},
+    {ch:[[0,'m'],[5,'m'],[8,'M'],[7,'M'],[0,'m'],[5,'m'],[7,'M'],[7,'M']],
+     mel:['8-a-b-a-8-5-8-a-','b-a-8-6-4-6-8-b-','d-c-a-8-a-c-d-c-','9-8-5-8-9-b-9-8-','8-a-c-b-a-8-a-b-','d-b-8-6-8-b-d-b-','c-9-8-9-c-9-8-5-','9.8.5.8.9.8.5.8.']}],
+    fn(c){
+      const{B,st,t,sd,root,q,bar}=c;
+      if(st===0)iPad(B,t,[root+12,root+12+q[1],root+12+q[2]],16*sd,.022);
+      /* 드럼 */
+      if(st===0||st===8||(st===10&&bar%2))dKick(B,t,.34);
+      if(st===4||st===12)dSnare(B,t,.17);
+      if(st%2===0)dHat(B,t,.045+(st%4===0?.012:0),false);
+      if(st===14&&bar%4===3)dHat(B,t,.05,true);
+      if(st===0&&bar%8===0&&bar>0)dCrash(B,t,.07);
+      /* 베이스 */
+      if(st%2===0){const k=(st>>1)%4;iBass(B,t,root+[0,0,12,0][k],sd*1.7,.15,'sawtooth')}
+      /* 아르페지오 */
+      if(st%2===1){const n=[q[0],q[2],q[1],q[2]][(st>>1)%4];iPluck(B,t,root+24+n,.028,.18)}
+      if(!c.intro)doMel(c,'square',.05,.85);
+    }},
+  /* 보스: 붉은 달의 군주 (더 무겁고 빠름) */
+  boss:{bpm:168,root:40,base:24,scale:SC_MIN,loop:true,intro:1,sec:[
+    {ch:[[0,'m'],[8,'M'],[10,'M'],[7,'M'],[0,'m'],[8,'M'],[10,'M'],[7,'M']],
+     mel:['8.8.a.8.b.a.8.5.','d.d.a.8.a.8.6.8.','b.b.9.7.9.b.e.b.','c.c.9.9.5.9.c.9.','8-a-b-c-b-a-8-a-','d-c-a-8-a-c-d-c-','e-b-9-b-e-b-9-7-','c-9-5-9-c-9-c-9-']},
+    {ch:[[0,'m'],[5,'m'],[8,'M'],[7,'M'],[0,'m'],[5,'m'],[8,'M'],[7,'M']],
+     mel:['8.a.c.b.a.8.5.8.','b.a.8.6.4.6.8.b.','d.c.a.8.a.c.d.c.','c.9.5.9.c.9.5.2.','c-8-a-8-c-8-a-8-','b-9-7-9-b-9-7-9-','e-d-c-a-8-a-c-d-','c-9-c-9-c.9.5.2.']}],
+    fn(c){
+      const{B,st,t,sd,root,q,bar}=c;
+      if(st===0)iPad(B,t,[root+12,root+12+q[1],root+12+q[2]],16*sd,.026);
+      if(st%4===0||st===10||st===14)dKick(B,t,st%4===0?.38:.24);
+      if(st===4||st===12)dSnare(B,t,.2);
+      dHat(B,t,st%2===0?.04:.022,false);
+      if(st===0&&bar%4===0)dCrash(B,t,.09);
+      /* 16분 베이스 */
+      iBass(B,t,root+(st%8===6||st%8===7?12:0)+(st===15?7:0),sd*.9,.15,'sawtooth');
+      if(st%4===2)iPluck(B,t,root+24+q[2],.03,.12);
+      if(!c.intro)doMel(c,'sawtooth',.046,.8);
+    }},
+  /* 승리 팡파르 */
+  win:{bpm:132,root:48,base:24,scale:SC_MAJ,loop:false,nbars:5,intro:0,sec:[
+    {ch:[[0,'M'],[5,'M'],[7,'M'],[0,'M'],[0,'M'],[0,'M'],[0,'M'],[0,'M']],
+     mel:['1..1..1.5---8---','4..4..4.6---8---','5..5..5.7---9---','8---5---3---1---','8---------------','','','']}],
+    fn(c){
+      const{B,st,t,sd,root,q,bar}=c;
+      if(st===0)iPad(B,t,[root,root+q[1],root+q[2],root+12],(bar>=4?30:16)*sd,.03);
+      if(st%4===0&&bar<4)dKick(B,t,.3);
+      if(st===8&&bar<4)dSnare(B,t,.14);
+      if(st===0||st===8)iBass(B,t,root-12+(bar===1?5:bar===2?7:0),6*sd,.14,'triangle');
+      if(bar===0&&st===0)dCrash(B,t,.08);
+      if(bar===4&&st===0){dCrash(B,t,.1);iPluck(B,t,root+36,.06,1.6);iPluck(B,t,root+40,.05,1.6);iPluck(B,t,root+43,.05,1.6)}
+      doMel(c,'square',.06,.92);
+    }},
+  /* 패배 */
+  lose:{bpm:62,root:45,base:24,scale:SC_MIN,loop:false,nbars:4,intro:0,sec:[
+    {ch:[[0,'m'],[8,'M'],[5,'m'],[7,'M'],[0,'m'],[0,'m'],[0,'m'],[0,'m']],
+     mel:['5---3---2---1---','6---4---3---1---','4---2---1---G---','5---------------','','','','']}],
+    fn(c){
+      const{B,st,t,sd,root,q,bar}=c;
+      if(st===0)iPad(B,t,[root,root+q[1],root+q[2],root+12],(bar>=3?24:16)*sd,.03);
+      if(st===0)iBass(B,t,root-12,12*sd,.12,'triangle');
+      doMel(c,'triangle',.08,.98);
+    }}
+};
+function doMel(c,type,v,leg){
+  const m=c.mel;if(!m)return;const ch=m[c.st];if(!ch||ch==='.'||ch==='-')return;
+  const s=degSemi(c.S.scale,ch);if(s==null)return;
+  let n=1;while(c.st+n<16&&m[c.st+n]==='-')n++;
+  iLead(c.B,c.t,c.S.root+c.tr+c.S.base+s,n*c.sd*(leg||.9),v,type);
+}
+function songStep(S,B,bar,st,t,tr){
+  const sec=S.sec[Math.floor(bar/8)%S.sec.length],bi=bar%8,ch=sec.ch[bi],sd=60/S.bpm/4;
+  const root=S.root+tr+ch[0];
+  S.fn({S,B,t,st,bar,bi,sd,root,q:QUAL[ch[1]],tr,mel:sec.mel[bi],intro:bar<S.intro});
+}
+/* ---- 재생기 ---- */
+const MU={cur:'',tr:0,bar:0,st:0,next:0,B:null,mg:null,bgm:null,tmr:0,done:false,lastBoss:-9,want:null};
+const BTR=[0,-2,2,-5,3,-1,5,-3];   /* 스테이지마다 조옮김 */
+function musicInit(){
+  try{
+    acInit();if(AC.state==='suspended')AC.resume();
+    if(!MU.bgm){MU.bgm=AC.createGain();MU.bgm.gain.value=0;MU.bgm.connect(MG)}
+    if(!MU.tmr)MU.tmr=setInterval(musicTick,55);
+  }catch(e){}
+}
+function musicSet(name,tr){
+  if(!AC||!MU.bgm)return;
+  const now=AC.currentTime;
+  if(MU.mg){const o=MU.mg;o.gain.cancelScheduledValues(now);o.gain.setTargetAtTime(0,now,.12);setTimeout(()=>{try{o.disconnect()}catch(e){}},1500)}
+  MU.cur=name;MU.tr=tr||0;MU.bar=0;MU.st=0;MU.done=false;MU.next=now+.12;
+  if(!name){MU.mg=null;MU.B=null;return}
+  const g=AC.createGain();g.gain.setValueAtTime(0,now);g.gain.setTargetAtTime(1,now+.05,.2);g.connect(MU.bgm);
+  MU.mg=g;MU.B=mkBus(AC,g);
+}
+function musicWant(){
+  if(!G)return[null,0];
+  const s=G.state;
+  if(s==='lobby')return $('lobby').hidden?[null,0]:['lobby',0];
+  if(s==='win'||G.endT>0)return['win',0];
+  if(s==='dead')return['lose',0];
+  if(s==='play'||s==='pause'||s==='levelup'){
+    const tr=BTR[(G.si||0)%8];let boss=false;
+    for(const e of G.enemies)if(e.boss&&!e.dead){boss=true;break}
+    const now=performance.now()/1000;
+    if(boss)MU.lastBoss=now;
+    return[boss||now-MU.lastBoss<2.5?'boss':'battle',tr];
+  }
+  return[MU.cur,MU.tr];
+}
+function musicTick(){
+  if(!AC||!MU.bgm)return;
+  try{
+    if(AC.state==='suspended'){AC.resume();return}
+    const w=musicWant();
+    /* 승리·패배 곡은 한 번만 */
+    if(w[0]!==MU.cur||(w[0]&&w[1]!==MU.tr&&MU.cur!=='lobby'&&!(w[0]==='win'||w[0]==='lose')))musicSet(w[0],w[1]);
+    /* 볼륨: 음소거·일시정지·창 숨김 */
+    const s=G&&G.state;let vol=muted||document.hidden?0:.5;
+    if(s==='pause')vol*=.35;else if(s==='levelup')vol*=.55;
+    MU.bgm.gain.setTargetAtTime(vol,AC.currentTime,.15);
+    const S=SONGS[MU.cur];if(!S||MU.done||!MU.B)return;
+    const sd=60/S.bpm/4,total=S.loop?S.sec.length*8:S.nbars;
+    let guard=0;
+    if(MU.next<AC.currentTime-.3)MU.next=AC.currentTime+.05;
+    while(MU.next<AC.currentTime+.28&&guard++<40){
+      songStep(S,MU.B,MU.bar,MU.st,MU.next,MU.tr);
+      MU.next+=sd;MU.st++;
+      if(MU.st>=16){MU.st=0;MU.bar++;if(MU.bar>=total){if(S.loop)MU.bar=0;else{MU.done=true;break}}}
+    }
+  }catch(e){}
+}
+addEventListener('pointerdown',musicInit,{passive:true});
+addEventListener('keydown',musicInit);
+/* 테스트·내보내기용: 곡 하나를 파일처럼 구워서 AudioBuffer로 돌려줌 */
+async function renderSong(name,tr,sec){
+  const S=SONGS[name],sr=44100,A=new OfflineAudioContext(2,Math.ceil(sr*sec),sr);
+  const cp=A.createDynamicsCompressor();cp.threshold.value=-20;cp.knee.value=18;cp.ratio.value=5;cp.attack.value=.004;cp.release.value=.18;
+  const mg=A.createGain();mg.gain.value=.5;mg.connect(cp);cp.connect(A.destination);
+  const B=mkBus(A,mg),sd=60/S.bpm/4,total=S.loop?S.sec.length*8:S.nbars;
+  let t=.05,bar=0,st=0;
+  while(t<sec&&bar<(S.loop?9999:total)){
+    songStep(S,B,bar%total,st,t,tr||0);t+=sd;st++;if(st>=16){st=0;bar++}
+  }
+  return A.startRendering();
+}
 /* ================= 클라우드: 닉네임+비밀번호 저장 / 열린 방 목록 =================
    서버: Firebase Realtime Database(REST). 비밀번호는 기기에서 PBKDF2로 64자리 키로 바꾸고, 그 키가 저장 위치가 된다.
    서버에는 비밀번호도 닉네임도 올라가지 않는다. */
