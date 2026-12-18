@@ -1836,7 +1836,8 @@ function updEnemies(dt){
       }
     }
     const f=Math.pow(.02,dt);e.vx*=f;e.vy*=f;
-    e.x+=(mx*sp+e.vx+sx*6)*dt;e.y+=(my*sp+e.vy+sy*6)*dt;
+    const mk=1/(G.spdk||1);   /* 배속에서도 몹 이동 속도는 그대로 */
+    e.x+=(mx*sp*mk+e.vx+sx*6)*dt;e.y+=(my*sp*mk+e.vy+sy*6)*dt;
     e.face=dx>0?1:-1;
     if(d<e.r+12){
       if(e.k==='bomber')explode(e,al);else hurtPlayer(e.dmg,ts);
@@ -2041,7 +2042,7 @@ function moveMe(dt){
   const p=G.p,[ix,iy]=readMove();
   if(G.dn){p.mv=false;return}
   p.mv=Math.hypot(ix,iy)>.05;
-  p.x+=ix*150*G.st.spd*dt;p.y+=iy*150*G.st.spd*dt;
+  {const mk=1/(G.spdk||1);p.x+=ix*150*G.st.spd*dt*mk;p.y+=iy*150*G.st.spd*dt*mk}   /* 배속에서도 캐릭터 이동 속도는 그대로 */
   if(Math.abs(ix)>.1)p.face=ix>0?1:-1;
 }
 function updFx(dt){
@@ -2081,7 +2082,7 @@ function update(dt){
   if(prog>=.75&&!(G.lt&2)){G.lt|=2;banner('어둠이 절정에 달합니다!');G.shake=Math.max(G.shake,.3)}
   const bossUp=G.enemies.some(e=>e.boss&&!e.dead);
   G.sa+=dt*(1+prog*7.5)*(1+Math.max(0,prog-.5)*1.6)*(St.sw||1+(St.diff-1)*.35)*(G.ev>=EVT.length&&!G.endless?.5:1)*(1+.6*(pm-1))*(bossUp&&!G.endless?.5:1);
-  const maxE=(G.endless?Math.min(520,130+G.t/60*40):Math.min(380,130+prog*320))*(1+.4*(pm-1));
+  const maxE=Math.min(800,(G.endless?Math.min(520,130+G.t/60*40):Math.min(380,130+prog*320))*(1+.4*(pm-1))*(G.spdk||1));   /* 배속이면 동시 몹 수도 배수 */
   if(!(G.endT>0)){
     while(G.sa>=1){G.sa--;if(G.enemies.length<maxE){const[x,y]=ringPos(30);spawnEnemy(pickType(prog),x,y)}}
     runEvents();
@@ -3806,7 +3807,7 @@ function loop(now){
   const dt=Math.min(.05,Math.max(0,(now-lastT)/1000)||0);lastT=now;
   if(G.state!=='lobby'){
     spdUI();
-    spdAcc+=spdNow();let n=0;
+    G.spdk=spdNow();spdAcc+=G.spdk;let n=0;
     while(spdAcc>=1&&n<3){update(dt);spdAcc-=1;n++;if(G.state==='lobby')break}
     if(spdAcc>2)spdAcc=0;
     render();updHUD();if(G.mp)mpTick(dt)}
