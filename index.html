@@ -93,6 +93,9 @@ img{-webkit-user-drag:none}
 .gr .btn.alt{font-size:17px}
 .glink{background:none;border:0;color:var(--dim);font:14px var(--body);text-decoration:underline;padding:6px}
 .gn{margin:0;text-align:center;color:#7d739a;font-size:12px}
+#spdbtn{font:14px var(--display);min-width:40px;width:auto;padding:0 6px}
+#spdbtn.on{color:var(--gold);border-color:var(--gold)}
+#spdbtn[hidden]{display:none}
 #ctb{width:min(92vw,460px);display:flex;flex-direction:column;gap:7px;padding:10px 12px;border-radius:16px;background:rgba(18,12,32,.82);border:2px solid #4a3a70;font:14px var(--body)}
 #ctb h3{margin:0;font:16px var(--display);color:var(--gold);text-align:center}
 #ctb[hidden]{display:none}
@@ -329,7 +332,7 @@ img{-webkit-user-drag:none}
   <div id="top">
     <div id="hpwrap"><i id="hpfill"></i><span id="hptext">120 / 120</span></div>
     <div id="timer">0:00</div>
-    <div id="stats"><span><span id="kills">0</span> 처치</span><button class="ib" id="fsbtn" aria-label="전체화면"></button><button class="ib" id="mutebtn" aria-label="소리 켜기 끄기">♪</button><button class="ib" id="pausebtn" aria-label="일시정지">II</button></div>
+    <div id="stats"><span><span id="kills">0</span> 처치</span><button class="ib" id="spdbtn" aria-label="게임 배속">×1</button><button class="ib" id="fsbtn" aria-label="전체화면"></button><button class="ib" id="mutebtn" aria-label="소리 켜기 끄기">♪</button><button class="ib" id="pausebtn" aria-label="일시정지">II</button></div>
   </div>
   <div id="runres"></div>
   <div id="inv"></div>
@@ -3750,9 +3753,20 @@ cv.addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('resize',resize);
 
 /* ================= 시작 ================= */
+/* 게임 배속: 한 프레임에 update를 여러 번 돌려서 빠르게 (멀티에서는 1배속 고정) */
+const SPDS=[1,1.5,2];let spdI=0,spdAcc=0;
+try{const v=+localStorage.getItem('moonhunter_spd');const i=SPDS.indexOf(v);if(i>=0)spdI=i}catch(e){}
+function spdNow(){return G.mp?1:SPDS[spdI]}
+function spdUI(){const b=$('spdbtn');if(!b)return;b.hidden=!!G.mp;b.textContent='×'+SPDS[spdI];b.classList.toggle('on',spdI>0&&!G.mp)}
+$('spdbtn').addEventListener('click',e=>{spdI=(spdI+1)%SPDS.length;try{localStorage.setItem('moonhunter_spd',String(SPDS[spdI]))}catch(_){}spdUI();e.currentTarget.blur()});
 function loop(now){
   const dt=Math.min(.05,Math.max(0,(now-lastT)/1000)||0);lastT=now;
-  if(G.state!=='lobby'){update(dt);render();updHUD();if(G.mp)mpTick(dt)}
+  if(G.state!=='lobby'){
+    spdUI();
+    spdAcc+=spdNow();let n=0;
+    while(spdAcc>=1&&n<3){update(dt);spdAcc-=1;n++;if(G.state==='lobby')break}
+    if(spdAcc>2)spdAcc=0;
+    render();updHUD();if(G.mp)mpTick(dt)}
   else if(!$('lobby').hidden)drawLobby(dt);
   requestAnimationFrame(loop);
 }
