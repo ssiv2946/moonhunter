@@ -1401,7 +1401,7 @@ function kill(e){
 function hurtPlayer(d,s){
   s=s||G.cur;if(!s||s.dn||G.state!=='play'||s.p.inv>0)return;
   const prev=G.cur;useP(s);const p=G.p;
-  d=Math.max(1,d*(1-G.st.def));G.hp-=d;if(s.ct)s.ct.t+=d;p.inv=.7;if(s===G.me)G.shake=.28;uiDirty=true;snd('ouch',120,.2,'sawtooth',.05,-60,0);
+  d=Math.max(1,d*(1-G.st.def));G.hp-=d;if(s.ct)s.ct.t+=d;p.inv=.3;if(s===G.me)G.shake=.28;uiDirty=true;snd('ouch',120,.2,'sawtooth',.05,-60,0);
   floatTxt(p.x,p.y-30,Math.round(d),'#ff6a7e');burst(p.x,p.y,'#d12b45',10,160);
   if(G.hp<=0){
     if(G.revive>0){
